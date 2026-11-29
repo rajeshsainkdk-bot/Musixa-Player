@@ -550,7 +550,7 @@ class CloudBackendService extends ChangeNotifier {
   Future<void> deleteCurrentUserAccount() async {
     final uid = _currentUser?.uid;
     if (uid != null) {
-      _users.removeWhere((u) => u.uid == uid);
+      _allUsers.removeWhere((u) => u.uid == uid);
       await _persistUsers();
     }
     _currentUser = null;
