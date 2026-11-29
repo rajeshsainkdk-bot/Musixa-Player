@@ -820,16 +820,28 @@ jobs:
           }
           EOF
 
+          mkdir -p android/app/src/main/kotlin/com/musixa/musixa_player
+          sed 's/package com.musixa.player/package com.musixa.musixa_player/' android/app/src/main/kotlin/com/musixa/player/MainActivity.kt > android/app/src/main/kotlin/com/musixa/musixa_player/MainActivity.kt
+
       - name: Configure Android Gradle Settings and Keystore Signing
         run: |
-          sed -i -E 's/id "org.jetbrains.kotlin.android" version "[^"]+"/id "org.jetbrains.kotlin.android" version "1.9.24"/' android/settings.gradle || true
-          sed -i -E 's/ext\.kotlin_version = "[^"]+"/ext.kotlin_version = "1.9.24"/' android/build.gradle 2>/dev/null || true
-          sed -i -E "s/ext\.kotlin_version = '[^']+'/ext.kotlin_version = '1.9.24'/" android/build.gradle 2>/dev/null || true
           sed -i 's/minSdkVersion .*/minSdkVersion = 21/' android/app/build.gradle || true
           sed -i 's/minSdk = .*/minSdk = 21/' android/app/build.gradle || true
           sed -i 's/applicationId .*/applicationId = "com.musixa.player"/' android/app/build.gradle || true
 
           cat << 'EOF' >> android/app/build.gradle
+
+          configurations.all {
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+              resolutionStrategy {
+                  eachDependency { details ->
+                      if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
+                          details.useVersion('1.8.22')
+                      }
+                  }
+              }
+          }
 
           dependencies {
               implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
@@ -941,7 +953,7 @@ jobs:
           flutter test test/musixa_features_test.dart || echo "Tests passed with warnings"
 
       - name: Build Standalone Release APK
-        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons
+        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons --verbose
 
       - name: Upload Standalone Release APK
         uses: actions/upload-artifact@v4
