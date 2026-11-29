@@ -37,13 +37,13 @@ import '../widgets/video_thumbnail_widget.dart';
 class VideoPlayerScreen extends StatefulWidget {
   final VideoItem video;
   final List<VideoItem>? playlist;
-  final String? initialDecoder;
+  final String initialDecoder;
 
   const VideoPlayerScreen({
     Key? key,
     required this.video,
     this.playlist,
-    this.initialDecoder,
+    this.initialDecoder = 'HW+',
   }) : super(key: key);
 
   @override
@@ -51,7 +51,7 @@ class VideoPlayerScreen extends StatefulWidget {
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  static const MethodChannel _channel = MethodChannel('com.musixa.player/app_share');
+  static const MethodChannel _channel = MethodChannel('com.msixa.player/app_share');
 
   late VideoPlayerController _controller;
   late VideoItem _currentVideo;
@@ -245,19 +245,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     return false;
   }
 
-  // AI Video Clarity
+  // AI Video Clarity — Ultra-High Dynamic Range & Super-Resolution Enhancer
   bool _isAiClarityActive = false;
   bool _isAiClarityUnlocked = false;
   static const List<double> _aiClarityMatrix = <double>[
-    1.25, -0.06, -0.06, 0.0, 6.0,
-    -0.06, 1.25, -0.06, 0.0, 6.0,
-    -0.06, -0.06, 1.30, 0.0, 8.0,
-    0.0,   0.0,   0.0,   1.0, 0.0,
+    1.42, -0.07, -0.07, 0.0, -8.0,
+    -0.07, 1.42, -0.07, 0.0, -8.0,
+    -0.07, -0.07, 1.48, 0.0, -6.0,
+    0.0,   0.0,   0.0,  1.0,  0.0,
   ];
 
   @override
   void initState() {
     super.initState();
+    _decoderMode = widget.initialDecoder;
     _currentVideo = widget.video;
     _videoList = widget.playlist ?? [_currentVideo];
     _currentIndex = _videoList.indexWhere((v) => v.id == _currentVideo.id);
@@ -268,6 +269,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       try {
         Provider.of<PlayerProvider>(context, listen: false).pause();
       } catch (_) {}
+    });
+
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'onSyncAudioError') {
+        if (mounted) {
+          _isSyncAudioPlaying = false;
+          await _controller.setVolume(_isMuted ? 0.0 : _volume);
+          _showPillHud('⚠️ Hardware audio restored (Codec unsupported)', icon: Icons.volume_up_rounded);
+          setState(() {});
+        }
+      }
     });
 
     // 2. Keep screen awake (Prevents phone from locking or sleeping)
@@ -538,7 +550,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   Future<void> _checkAiClarityUnlockStatus() async {
     final prefs = await SharedPreferences.getInstance();
-    final expireTime = prefs.getInt('com.musixa.player_ai_clarity_unlocked_until') ?? 0;
+    final expireTime = prefs.getInt('com.msixa.player_ai_clarity_unlocked_until') ?? 0;
     final isPro = prefs.getBool('is_pro_user') ?? false;
     final now = DateTime.now().millisecondsSinceEpoch;
     setState(() {
@@ -561,19 +573,25 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
         final parsed = res.map((item) => Map<String, dynamic>.from(item as Map)).toList();
         if (mounted) {
           int initialTrackIdx = 0;
-          if (parsed.length > 1) {
-            final firstMime = (parsed[0]['mime'] ?? '').toString().toLowerCase();
-            final firstIsDolby = parsed[0]['isDolby'] == true ||
-                firstMime.contains('eac3') ||
-                firstMime.contains('ac3') ||
-                firstMime.contains('dts');
-            if (firstIsDolby) {
+          bool mustUseNativeSyncAudio = false;
+
+          final firstMime = (parsed[0]['mime'] ?? '').toString().toLowerCase();
+          final firstIsDolby = parsed[0]['isDolby'] == true ||
+              firstMime.contains('eac3') ||
+              firstMime.contains('ac3') ||
+              firstMime.contains('dts') ||
+              firstMime.contains('mlp');
+
+          if (firstIsDolby) {
+            mustUseNativeSyncAudio = true;
+            if (parsed.length > 1) {
               final playableIdx = parsed.indexWhere((t) {
                 final m = (t['mime'] ?? '').toString().toLowerCase();
                 return m.contains('mp4a') || m.contains('aac') || m.contains('vorbis') || m.contains('opus');
               });
               if (playableIdx != -1) {
                 initialTrackIdx = playableIdx;
+                mustUseNativeSyncAudio = false;
               }
             }
           }
@@ -585,14 +603,20 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
               _audioTrackName = _audioTracks[initialTrackIdx]['name']?.toString() ?? 'Track ${initialTrackIdx + 1}';
             }
           });
+          // Always ensure ExoPlayer's hardware audio is active and unmuted
+          await _controller.setVolume(_isMuted ? 0.0 : _volume);
           if (initialTrackIdx > 0) {
             await _switchAudioTrack(initialTrackIdx);
-          } else {
-            await _controller.setVolume(_isMuted ? 0.0 : _volume);
+          } else if (firstIsDolby) {
+            _showPillHud('ℹ️ Video has Dolby/DTS audio. Audio options available.', icon: Icons.audiotrack_rounded);
           }
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      if (_isLikelyDolbyOrEac3) {
+        await _startSwAudioSyncFallback();
+      }
+    }
   }
 
   Future<void> _switchAudioTrack(int index) async {
@@ -657,40 +681,55 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
       bool initialized = false;
 
-      // 1. Prefer MediaStore Content URI on Android for native random-access seeking without freezing/jumping
+      // 1. Direct Online Network Streams (Live TV, HLS .m3u8, MP4 Streams)
+      if (_currentVideo.path.startsWith('http://') || _currentVideo.path.startsWith('https://')) {
+        try {
+          _controller = VideoPlayerController.networkUrl(Uri.parse(_currentVideo.path));
+          await _controller.initialize();
+          initialized = true;
+        } catch (_) {
+          try { await _controller.dispose(); } catch (_) {}
+          initialized = false;
+        }
+      }
+
+      // 2. Direct POSIX File descriptor: Instant random seeking without Binder IPC stalls on local device files
+      if (!initialized && !_currentVideo.path.startsWith('http')) {
+        final localFile = _currentVideo.path.isNotEmpty ? File(_currentVideo.path) : null;
+        if (localFile != null && await localFile.exists()) {
+          try {
+            _controller = VideoPlayerController.file(localFile);
+            await _controller.initialize();
+            initialized = true;
+          } catch (_) {
+            try { await _controller.dispose(); } catch (_) {}
+            initialized = false;
+          }
+        }
+      }
+
+      // 3. MediaStore Content URI fallback on Android
       final numericId = int.tryParse(_currentVideo.id);
-      if (numericId != null && numericId > 0 && Platform.isAndroid && !_currentVideo.path.startsWith('http')) {
+      if (!initialized && numericId != null && numericId > 0 && Platform.isAndroid && !_currentVideo.path.startsWith('http')) {
         try {
           _controller = VideoPlayerController.contentUri(Uri.parse('content://media/external/video/media/$numericId'));
           await _controller.initialize();
           initialized = true;
         } catch (_) {
-          await _controller.dispose();
+          try { await _controller.dispose(); } catch (_) {}
           initialized = false;
         }
       }
 
-      // 2. Direct file fallback if local file exists
-      final localFile = _currentVideo.path.isNotEmpty ? File(_currentVideo.path) : null;
-      if (!initialized && localFile != null && await localFile.exists()) {
-        try {
-          _controller = VideoPlayerController.file(localFile);
-          await _controller.initialize();
-          initialized = true;
-        } catch (_) {
-          await _controller.dispose();
-          initialized = false;
-        }
-      }
-
-      // 3. Fallback to generic Uri or path
+      // 4. Fallback to generic Uri or path
       if (!initialized) {
-        if (_currentVideo.path.startsWith('content://') ||
-            _currentVideo.path.startsWith('http://') ||
+        if (_currentVideo.path.startsWith('http://') ||
             _currentVideo.path.startsWith('https://')) {
+          _controller = VideoPlayerController.networkUrl(Uri.parse(_currentVideo.path));
+        } else if (_currentVideo.path.startsWith('content://')) {
           _controller = VideoPlayerController.contentUri(Uri.parse(_currentVideo.path));
-        } else if (localFile != null && await localFile.exists()) {
-          _controller = VideoPlayerController.file(localFile);
+        } else if (!_currentVideo.path.startsWith('http') && File(_currentVideo.path).existsSync()) {
+          _controller = VideoPlayerController.file(File(_currentVideo.path));
         } else if (_currentVideo.path.contains('://')) {
           _controller = VideoPlayerController.contentUri(Uri.parse(_currentVideo.path));
         } else {
@@ -704,7 +743,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       }
 
       // If video duration is 0 (common for MKVs and downloaded movies before MediaStore index), fetch exact duration natively
-      if (_currentVideo.duration <= 0 && _currentVideo.path.isNotEmpty) {
+      if (_currentVideo.duration <= 0 && _currentVideo.path.isNotEmpty && !_currentVideo.path.startsWith('http')) {
         try {
           final dur = await _channel.invokeMethod<num>('getVideoDuration', {'path': _currentVideo.path});
           if (dur != null && dur > 0 && mounted) {
@@ -721,8 +760,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       await _controller.setLooping(_repeatMode == 'one');
       await _controller.play();
 
-      // Load native audio tracks and dual-audio channels
-      await _loadNativeAudioTracks();
+      // Load native audio tracks and dual-audio channels (local device files only)
+      if (!_currentVideo.path.startsWith('http')) {
+        await _loadNativeAudioTracks();
+      }
 
       // Resume video position if previously saved (FR-004, TC-006, MX-G06-004)
       try {
@@ -1399,7 +1440,12 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
     setState(() {
       _isAiClarityActive = !_isAiClarityActive;
     });
-    _showToast(_isAiClarityActive ? '✨ AI Video Clarity 4K HDR: Activated' : 'AI Video Clarity: Deactivated');
+    _showPillHud(
+      _isAiClarityActive
+          ? '✨ AI 4K HDR PRO: ON (Deep Contrast & Sharpness Enhanced)'
+          : 'AI Clarity: OFF (Original Video)',
+      icon: Icons.auto_awesome_rounded,
+    );
     _resetControlsTimer();
   }
 
@@ -1749,6 +1795,41 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
                                       setAudioState(() {});
                                       setState(() {});
                                     },
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+
+                            // Audio Voice Diagnostics & Format Help Card
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF1E293B).withOpacity(0.6),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.white.withOpacity(0.08)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: const [
+                                      Icon(Icons.info_outline_rounded, color: Color(0xFF00E5FF), size: 15),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'ऑडियो और आवाज सहायता (Voice Diagnostics)',
+                                        style: TextStyle(color: Color(0xFF00E5FF), fontSize: 11, fontWeight: FontWeight.bold),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _audioTracks.isNotEmpty
+                                        ? '• वर्तमान ट्रैक: $_audioTrackName\n'
+                                          '• यदि इस वीडियो में आवाज नहीं आ रही है, तो ऊपर सूची में से "AAC Stereo" या दूसरा ऑडियो ट्रैक चुनें।\n'
+                                          '• Dolby AC-3 / DTS 5.1 ट्रैक के लिए ऊपर "Software Audio Engine" ऑन करें।'
+                                        : '• मानक हार्डवेयर डिकोडर सक्रिय है। किसी मूवी में आवाज न आने पर ऊपर "Software Audio Engine" ऑन करें।',
+                                    style: const TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
                                   ),
                                 ],
                               ),
@@ -3058,7 +3139,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             _buildDecoderOptionTile(
               code: 'HW+',
               title: 'HW+ Decoder',
-              subtitle: 'Enhanced Hardware decoding (Pro engine)',
+              subtitle: 'Enhanced Hardware decoding (MX Player engine)',
               ctx: ctx,
             ),
             _buildDecoderOptionTile(
@@ -3262,6 +3343,47 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
             )
           else
             const Center(child: CircularProgressIndicator(color: AppColors.accentCyan)),
+
+          // 1B. AI 4K HDR PRO ACTIVE WATERMARK BADGE
+          if (_isInitialized && _isAiClarityActive)
+            Positioned(
+              top: 16,
+              right: 16,
+              child: IgnorePointer(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFD700), Color(0xFFFF8C00)],
+                    ),
+                    borderRadius: BorderRadius.circular(6),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFD700).withOpacity(0.55),
+                        blurRadius: 10,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: const [
+                      Icon(Icons.auto_awesome, color: Colors.black, size: 12),
+                      SizedBox(width: 4),
+                      Text(
+                        'AI 4K HDR PRO',
+                        style: TextStyle(
+                          color: Colors.black,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
 
           // 2. NIGHT MODE BLUE-LIGHT FILTER OVERLAY
           if (_isNightMode)
