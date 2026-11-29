@@ -129,7 +129,7 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 12),
                       // User Name
                       Text(
-                        (user?.fullName.isNotEmpty == true) ? user!.fullName : 'MSIXA User',
+                        (user?.fullName.isNotEmpty == true) ? user!.fullName : 'Musixa User',
                         style: GoogleFonts.syne(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -139,7 +139,7 @@ class ProfileScreen extends StatelessWidget {
                       const SizedBox(height: 3),
                       // Subtitle
                       Text(
-                        'Music & Entertainment',
+                        'Pro Audio & Video Player',
                         style: GoogleFonts.outfit(
                           fontSize: 13,
                           color: Colors.white60,
@@ -283,7 +283,7 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.favorite_outline_rounded,
                   iconColor: const Color(0xFFFF007A),
                   title: 'My Favourites',
-                  subtitle: 'Liked music, videos and shows',
+                  subtitle: 'Liked music and audio tracks',
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(content: Text('Favourites synced with your local library!')),
@@ -292,70 +292,46 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // 5. Menu Item: My Watchlist
-                _buildMenuItem(
-                  icon: Icons.bookmark_outline_rounded,
-                  iconColor: const Color(0xFFF59E0B),
-                  title: 'My Watchlist',
-                  subtitle: 'Saved movies, series and dramas',
-                  onTap: () {
-                    Navigator.pop(context); // Go back to Entertainment tab
-                  },
-                ),
-                const SizedBox(height: 10),
-
-                // 6. Menu Item: Watch History
-                _buildMenuItem(
-                  icon: Icons.history_rounded,
-                  iconColor: const Color(0xFF3B82F6),
-                  title: 'Watch History',
-                  subtitle: 'Recently watched content',
-                  onTap: () {
-                    Navigator.pop(context);
-                  },
-                ),
-                const SizedBox(height: 10),
-
-                // 7. Menu Item: Downloads
+                // 5. Menu Item: Offline Media / Downloads
                 _buildMenuItem(
                   icon: Icons.download_rounded,
                   iconColor: const Color(0xFF06B6D4),
-                  title: 'Downloads',
-                  subtitle: 'Offline videos and audio',
+                  title: 'Offline Media',
+                  subtitle: 'Device music and videos scanner',
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Local device music scanner available in Library')),
+                      const SnackBar(content: Text('Local device media scanner available in Library & Videos tabs')),
                     );
                   },
                 ),
                 const SizedBox(height: 10),
 
-                // 8. Menu Item: App Settings
+                // 6. Menu Item: App Settings
                 _buildMenuItem(
                   icon: Icons.settings_outlined,
                   iconColor: const Color(0xFF94A3B8),
                   title: 'App Settings',
-                  subtitle: 'Playback, theme and data usage',
+                  subtitle: 'Playback, audio effects and language',
                   onTap: () => _showSettingsSheet(context, lang),
                 ),
                 const SizedBox(height: 10),
 
-                // 9. Menu Item: Share MSIXA
+                // 7. Menu Item: Share Musixa Player
                 _buildMenuItem(
                   icon: Icons.share_outlined,
                   iconColor: const Color(0xFF00E5FF),
-                  title: 'Share MSIXA',
+                  title: 'Share Musixa Player',
                   subtitle: 'Invite friends to use the app',
                   onTap: () => AppShareService.shareAppApk(),
                 ),
                 const SizedBox(height: 10),
 
-                // 10. Menu Item: About MSIXA
+                // 8. Menu Item: About Musixa Player
                 _buildMenuItem(
                   icon: Icons.info_outline_rounded,
                   iconColor: const Color(0xFF00E5FF),
-                  title: 'About MSIXA',
-                  subtitle: 'App version, terms and support',
+                  title: 'About Musixa Player',
+                  subtitle: 'App version, license and info',
                   onTap: () => _showAboutDialog(context),
                 ),
                 const SizedBox(height: 24),
@@ -442,10 +418,10 @@ class ProfileScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _dialogRow('Name', user?.fullName ?? 'MSIXA User'),
+            _dialogRow('Name', user?.fullName ?? 'Musixa User'),
             _dialogRow('User ID', user?.phoneNumber ?? 'Free Account'),
-            _dialogRow('Email', user?.email ?? 'msixa.user@gmail.com'),
-            _dialogRow('Status', 'Active / VIP Ready'),
+            _dialogRow('Email', user?.email ?? 'user@musixa.app'),
+            _dialogRow('Status', 'Active / Pro Enabled'),
           ],
         ),
         actions: [
@@ -532,18 +508,18 @@ class ProfileScreen extends StatelessWidget {
               child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 18),
             ),
             const SizedBox(width: 10),
-            Text('About MSIXA', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold)),
+            Text('About Musixa Player', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold)),
           ],
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
-            Text('MSIXA Player - Music, Movies & Entertainment', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            Text('Musixa Player - Pro Audio & Video Player', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
             SizedBox(height: 6),
-            Text('Version: 1.0.155 (Release)', style: TextStyle(color: Color(0xFF00E5FF), fontSize: 12)),
+            Text('Version: 1.0.1 (Google Play Release)', style: TextStyle(color: Color(0xFF00E5FF), fontSize: 12)),
             SizedBox(height: 6),
-            Text('All entertainment streams, movies, and shows are licensed or free public domain broadcasts.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+            Text('High-resolution offline audio player with 10-band equalizer, bass boost, and ExoPlayer video decoding engine.', style: TextStyle(color: Colors.white60, fontSize: 11)),
           ],
         ),
         actions: [
