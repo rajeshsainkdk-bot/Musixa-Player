@@ -1,4 +1,4 @@
-package com.musixa.player
+﻿package com.musixa.musixa_player
 
 import android.content.Context
 import android.content.Intent
@@ -94,7 +94,7 @@ class MainActivity: AudioServiceActivity() {
         super.configureFlutterEngine(flutterEngine)
         val ctx: Context = applicationContext
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+        val handler = MethodChannel.MethodCallHandler { call, result ->
             when (call.method) {
                 "keepScreenOn" -> {
                     val enable = call.argument<Boolean>("enable") ?: true
@@ -759,3 +759,5 @@ class MainActivity: AudioServiceActivity() {
         } catch (_: Throwable) {}
     }
 }
+
+

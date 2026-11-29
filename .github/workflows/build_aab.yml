@@ -178,9 +178,9 @@ jobs:
       - name: Configure Native MainActivity
         run: |
           rm -rf android/app/src/main/kotlin/com/musixa/*
-          mkdir -p android/app/src/main/kotlin/com/musixa/player
-          cat << 'EOF' > android/app/src/main/kotlin/com/musixa/player/MainActivity.kt
-          package com.musixa.player
+          mkdir -p android/app/src/main/kotlin/com/musixa/musixa_player
+          cat << 'EOF' > android/app/src/main/kotlin/com/musixa/musixa_player/MainActivity.kt
+          package com.musixa.musixa_player
 
           import android.content.Context
           import android.content.Intent
@@ -254,7 +254,7 @@ jobs:
               override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
                   super.configureFlutterEngine(flutterEngine)
                   val ctx: Context = applicationContext
-                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
+                  val handler = MethodChannel.MethodCallHandler { call, result ->
                       when (call.method) {
                           "keepScreenOn" -> {
                               val enable = call.argument<Boolean>("enable") ?: true
@@ -807,6 +807,8 @@ jobs:
                           else -> result.notImplemented()
                       }
                   }
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.musixa.player/app_share").setMethodCallHandler(handler)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.msixa.player/app_share").setMethodCallHandler(handler)
               }
 
               override fun onDestroy() {
@@ -820,11 +822,31 @@ jobs:
           }
           EOF
 
-          mkdir -p android/app/src/main/kotlin/com/musixa/musixa_player
-          sed 's/package com.musixa.player/package com.musixa.musixa_player/' android/app/src/main/kotlin/com/musixa/player/MainActivity.kt > android/app/src/main/kotlin/com/musixa/musixa_player/MainActivity.kt
-
       - name: Configure Android Gradle Settings and Keystore Signing
         run: |
+          python3 - << 'EOF'
+          import re, os
+          if os.path.exists('android/settings.gradle'):
+              with open('android/settings.gradle', 'r') as f:
+                  s = f.read()
+              if 'org.jetbrains.kotlin.android' in s:
+                  s = re.sub(r'id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'][^"\']+["\']', 'id "org.jetbrains.kotlin.android" version "1.9.24"', s)
+              else:
+                  s = s.replace('plugins {', 'plugins {\n    id "org.jetbrains.kotlin.android" version "1.9.24" apply false')
+              with open('android/settings.gradle', 'w') as f:
+                  f.write(s)
+              print("Patched android/settings.gradle with Kotlin 1.9.24")
+
+          if os.path.exists('android/build.gradle'):
+              with open('android/build.gradle', 'r') as f:
+                  s = f.read()
+              if 'ext.kotlin_version' in s:
+                  s = re.sub(r"ext\.kotlin_version\s*=\s*['\"][^'\"]+['\"]", "ext.kotlin_version = '1.9.24'", s)
+                  with open('android/build.gradle', 'w') as f:
+                      f.write(s)
+                  print("Updated ext.kotlin_version to 1.9.24 in android/build.gradle")
+          EOF
+
           sed -i 's/minSdkVersion .*/minSdkVersion = 21/' android/app/build.gradle || true
           sed -i 's/minSdk = .*/minSdk = 21/' android/app/build.gradle || true
           sed -i 's/applicationId .*/applicationId = "com.musixa.player"/' android/app/build.gradle || true
@@ -837,19 +859,19 @@ jobs:
               resolutionStrategy {
                   eachDependency { details ->
                       if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
-                          details.useVersion('1.8.22')
+                          details.useVersion('1.9.24')
                       }
                   }
               }
           }
 
           dependencies {
-              implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+              implementation platform('org.jetbrains.kotlin:kotlin-bom:1.9.24')
               constraints {
-                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22") {
+                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.24") {
                       because("kotlin-stdlib-jdk7 is now a part of kotlin-stdlib")
                   }
-                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22") {
+                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.24") {
                       because("kotlin-stdlib-jdk8 is now a part of kotlin-stdlib")
                   }
               }
@@ -858,13 +880,17 @@ jobs:
 
           cat << 'EOF' >> android/build.gradle
 
+          buildscript {
+              ext.kotlin_version = '1.9.24'
+          }
+
           allprojects {
               configurations.all {
                   exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
                   exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
                   resolutionStrategy.eachDependency { details ->
                       if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
-                          details.useVersion '1.8.22'
+                          details.useVersion '1.9.24'
                       }
                   }
               }
@@ -876,7 +902,7 @@ jobs:
                   exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
                   resolutionStrategy.eachDependency { details ->
                       if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
-                          details.useVersion '1.8.22'
+                          details.useVersion '1.9.24'
                       }
                   }
               }

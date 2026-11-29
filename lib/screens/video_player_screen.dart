@@ -51,7 +51,7 @@ class VideoPlayerScreen extends StatefulWidget {
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
-  static const MethodChannel _channel = MethodChannel('com.msixa.player/app_share');
+  static const MethodChannel _channel = MethodChannel('com.musixa.player/app_share');
 
   late VideoPlayerController _controller;
   late VideoItem _currentVideo;
