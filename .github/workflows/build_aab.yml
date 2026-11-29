@@ -37,6 +37,44 @@ jobs:
           rm -rf android
           flutter create . --platforms=android --org=com.musixa --project-name=musixa_player
 
+          # Configure native dark launch background and styles to eliminate white screen flicker on startup
+          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/values-night
+
+          cat << 'EOF' > android/app/src/main/res/drawable/launch_background.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item>
+                  <color android:color="#0A0E17"/>
+              </item>
+          </layer-list>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/values/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+              </style>
+          </resources>
+          EOF
+
+          cat << 'EOF' > android/app/src/main/res/values-night/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+              </style>
+          </resources>
+          EOF
+
           # Restore custom launcher icons
           cp -r /tmp/icon_backup/mipmap* android/app/src/main/res/ 2>/dev/null || true
 
@@ -140,9 +178,9 @@ jobs:
       - name: Configure Native MainActivity
         run: |
           rm -rf android/app/src/main/kotlin/com/musixa/*
-          mkdir -p android/app/src/main/kotlin/com/musixa/musixa_player
-          cat << 'EOF' > android/app/src/main/kotlin/com/musixa/musixa_player/MainActivity.kt
-          package com.musixa.musixa_player
+          mkdir -p android/app/src/main/kotlin/com/musixa/player
+          cat << 'EOF' > android/app/src/main/kotlin/com/musixa/player/MainActivity.kt
+          package com.musixa.player
 
           import android.content.Context
           import android.content.Intent
@@ -791,12 +829,42 @@ jobs:
           sed -i 's/minSdk = .*/minSdk = 21/' android/app/build.gradle || true
           sed -i 's/applicationId .*/applicationId = "com.musixa.player"/' android/app/build.gradle || true
 
+          cat << 'EOF' >> android/app/build.gradle
+
+          dependencies {
+              implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
+              constraints {
+                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22") {
+                      because("kotlin-stdlib-jdk7 is now a part of kotlin-stdlib")
+                  }
+                  implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22") {
+                      because("kotlin-stdlib-jdk8 is now a part of kotlin-stdlib")
+                  }
+              }
+          }
+          EOF
+
           cat << 'EOF' >> android/build.gradle
+
           allprojects {
               configurations.all {
+                  exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+                  exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
                   resolutionStrategy.eachDependency { details ->
                       if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
-                          details.useVersion '1.9.24'
+                          details.useVersion '1.8.22'
+                      }
+                  }
+              }
+          }
+
+          subprojects {
+              project.configurations.all {
+                  exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+                  exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+                  resolutionStrategy.eachDependency { details ->
+                      if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {
+                          details.useVersion '1.8.22'
                       }
                   }
               }
