@@ -601,7 +601,7 @@ void main() {
     test('CloudBackendService reportSong immediately hides reported content', () async {
       SharedPreferences.setMockInitialValues({});
       final backend = CloudBackendService();
-      const s = Song(
+      final s = Song(
         id: 'ugc_test_song',
         title: 'Sample Track',
         artist: 'Artist',
