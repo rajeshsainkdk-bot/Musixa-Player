@@ -445,10 +445,7 @@ class R2StorageService extends ChangeNotifier {
 
   /// Read text / JSON string from Cloudflare R2 public CDN with cache-busting and direct S3 fallback
   Future<String?> getString(String objectKey) async {
-    // Only attempt public domain if configured and NOT pointing to msixa public domain
-    if (_publicDomain != null &&
-        _publicDomain!.isNotEmpty &&
-        !_publicDomain!.contains('d4f2e58dc2594d0c8dc1f30bbae4344f')) {
+    if (_publicDomain != null && _publicDomain!.isNotEmpty) {
       try {
         final ts = DateTime.now().millisecondsSinceEpoch;
         final uri = Uri.parse('https://$_publicDomain/$objectKey?t=$ts');

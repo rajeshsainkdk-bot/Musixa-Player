@@ -552,7 +552,7 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _openPrivacyPolicy(BuildContext context) async {
-    final uri = Uri.parse('https://pub-d4f2e58dc2594d0c8dc1f30bbae4344f.r2.dev/privacy_policy.html');
+    final uri = Uri.parse('https://rajeshsainkdk-bot.github.io/Musixa-Player/privacy_policy.html');
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         return;

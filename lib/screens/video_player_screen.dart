@@ -1,4 +1,3 @@
-
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -14,7 +13,7 @@ import '../services/device_video_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/video_thumbnail_widget.dart';
 
-/// Msixa Pro Video Player — Complete MX Player Feature Coverage (Master Spec A01-A18):
+/// Musixa Pro Video Player — Hardware-Accelerated Offline Media Playback:
 /// 1. Auto-rotation according to video aspect ratio (Landscape / Portrait)
 /// 2. Screen Wakelock preventing auto-screen turn off / phone lock
 /// 3. Smooth seek scrubber with debouncing preventing 4K video freezing

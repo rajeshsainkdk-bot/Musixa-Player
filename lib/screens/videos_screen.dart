@@ -10,7 +10,7 @@ import '../widgets/video_thumbnail_widget.dart';
 import 'video_player_screen.dart';
 
 /// Screen displaying all local device video files organized by folders
-/// with instant search, folder filter chips, and in-app video playback in Msixa.
+/// with instant search, folder filter chips, and in-app video playback in Musixa.
 class VideosScreen extends StatefulWidget {
   const VideosScreen({Key? key}) : super(key: key);
 

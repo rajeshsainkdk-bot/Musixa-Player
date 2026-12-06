@@ -78,11 +78,8 @@ class CatalogService {
       // Check album if not generic (root folder name)
       final album = cleanedSong.album.trim();
       final isGenericAlbum = album.isEmpty ||
-          album.toLowerCase() == 'msixa library' ||
           album.toLowerCase() == 'musixa library' ||
           album.toLowerCase() == 'unknown album' ||
-          album.toLowerCase() == 'msixa cloud hits' ||
-          album.toLowerCase() == 'jamendo free catalog' ||
           album.toLowerCase().endsWith('essentials');
       if (!isGenericAlbum && album != sub) {
         folderMap.putIfAbsent(album, () => []).add(cleanedSong);

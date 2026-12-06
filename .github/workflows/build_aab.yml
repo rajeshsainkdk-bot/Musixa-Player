@@ -809,7 +809,6 @@ jobs:
                       }
                   }
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.musixa.player/app_share").setMethodCallHandler(handler)
-                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.msixa.player/app_share").setMethodCallHandler(handler)
               }
 
               override fun onDestroy() {
@@ -935,8 +934,8 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' | base64 -d > android/app/msixa_release.jks
-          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
+          cat << 'EOF' | base64 -d > android/app/musixa_upload.jks
+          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
           EOF
 
           python - << 'EOF'
@@ -947,10 +946,10 @@ jobs:
           signing_block = """
               signingConfigs {
                   release {
-                      storeFile file('msixa_release.jks')
-                      storePassword 'msixaplayer123'
-                      keyAlias 'msixakey'
-                      keyPassword 'msixaplayer123'
+                      storeFile file('musixa_upload.jks')
+                      storePassword 'musixaplay2026'
+                      keyAlias 'musixaupload'
+                      keyPassword 'musixaplay2026'
                   }
               }
           """
@@ -1054,44 +1053,3 @@ jobs:
         with:
           name: Musixa-Player-Verification-APK
           path: build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Deploy Play Store Version Manifest & Privacy Policy to Cloudflare R2
-        run: |
-          pip install boto3
-          python - << 'EOF'
-          import boto3, os, json
-          s3 = boto3.client(
-              's3',
-              endpoint_url='https://25622df2e6919b63cf30e7d06532d778.r2.cloudflarestorage.com',
-              aws_access_key_id='3857da30609fecfde1e88f56c842f7f1',
-              aws_secret_access_key='77ef640b75cc5d1858ef76bb88872d8baeed1c60f581d4ef0280e67a43dd4ddd',
-              region_name='auto'
-          )
-          run_num = int(os.environ.get('GITHUB_RUN_NUMBER', 1))
-          v_code = 2000 + run_num
-          manifest = {
-              'version_code': v_code,
-              'version_name': f"1.0.{run_num}",
-              'play_store_url': 'https://play.google.com/store/apps/details?id=com.musixa.player',
-              'release_notes': "Musixa Player: High-res audio equalizer, HD video player, privacy & performance upgrades!",
-              'force_update': False
-          }
-          for bucket in ['musixa-music', 'msixa-music']:
-              try:
-                  s3.put_object(
-                      Bucket=bucket,
-                      Key='update/musixa_player_version.json',
-                      Body=json.dumps(manifest),
-                      ContentType='application/json'
-                  )
-                  if os.path.exists('privacy_policy.html'):
-                      s3.upload_file(
-                          'privacy_policy.html',
-                          bucket,
-                          'privacy_policy.html',
-                          ExtraArgs={'ContentType': 'text/html; charset=utf-8'}
-                      )
-              except Exception as ex:
-                  print(f"Warning: manifest/policy deploy to {bucket} failed: {ex}")
-          print("Play Store manifest and Privacy Policy deployed to Cloudflare R2!")
-          EOF

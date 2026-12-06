@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/song.dart';
@@ -134,7 +134,8 @@ class _HomeScreenState extends State<HomeScreen> {
           return Consumer<PlayerProvider>(
             builder: (context, provider, child) {
               final trending = provider.trendingSongs;
-              final heroSong = trending.isNotEmpty ? trending.first : null;
+              final displayTracks = trending.isNotEmpty ? trending : provider.deviceSongs;
+              final heroSong = displayTracks.isNotEmpty ? displayTracks.first : null;
 
               return RefreshIndicator(
                 color: AppColors.accentCyan,
@@ -795,25 +796,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
                 const SizedBox(height: 24),
 
-                // Trending Catalog Songs
+                // Trending / Device Catalog Songs
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        provider.selectedGenre == 'All' || provider.selectedGenre == 'All Indian'
-                            ? 'All Free Indian Tracks'
-                            : '${provider.selectedGenre} Tracks',
+                        trending.isEmpty
+                            ? (lang.isHindi ? 'आपके डिवाइस के गाने' : 'Your Device Music')
+                            : (provider.selectedGenre == 'All' || provider.selectedGenre == 'All Indian'
+                                ? 'Featured Tracks'
+                                : '${provider.selectedGenre} Tracks'),
                         style: const TextStyle(
                           color: AppColors.textPrimary,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      const Text(
-                        '100% Free Forever',
-                        style: TextStyle(
+                      Text(
+                        trending.isEmpty ? 'Offline Hi-Res' : '100% Free Forever',
+                        style: const TextStyle(
                           color: AppColors.accentGreen,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -824,21 +827,67 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 10),
 
-                ListView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: trending.length,
-                  itemBuilder: (context, index) {
-                    final song = trending[index];
-                    final isCurrent = provider.currentSong?.id == song.id;
+                if (displayTracks.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: AppColors.card,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: AppColors.accentCyan.withOpacity(0.25)),
+                      ),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.library_music_rounded, color: AppColors.accentCyan, size: 36),
+                          const SizedBox(height: 10),
+                          Text(
+                            lang.isHindi ? 'फ़ोन का ऑफ़लाइन म्यूज़िक स्कैन करें' : 'Scan Local Music on Your Device',
+                            style: const TextStyle(color: AppColors.textPrimary, fontSize: 15, fontWeight: FontWeight.bold),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            lang.isHindi
+                                ? '10-बैंड इक्वलाइज़र और बास बूस्ट के साथ MP3, FLAC, WAV और M4A चलाएं'
+                                : 'Play MP3, FLAC, WAV & M4A stored on your phone with 10-band Equalizer & Bass Boost.',
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 14),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.accentCyan,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            label: Text(
+                              lang.isHindi ? 'अभी स्कैन करें' : 'Scan Device Audio',
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            onPressed: () => provider.scanDeviceSongs(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: displayTracks.length,
+                    itemBuilder: (context, index) {
+                      final song = displayTracks[index];
+                      final isCurrent = provider.currentSong?.id == song.id;
 
-                    return SongListTile(
-                      song: song,
-                      isCurrent: isCurrent,
-                      onTap: () => provider.playSong(song, queueContext: trending),
-                    );
-                  },
-                ),
+                      return SongListTile(
+                        song: song,
+                        isCurrent: isCurrent,
+                        onTap: () => provider.playSong(song, queueContext: displayTracks),
+                      );
+                    },
+                  ),
                 ], // end of else ...[ for all
               ],
             ),

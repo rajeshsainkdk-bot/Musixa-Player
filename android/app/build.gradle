@@ -47,10 +47,10 @@ android {
 
     signingConfigs {
         release {
-            keyAlias 'msixakey'
-            keyPassword 'msixaplayer123'
-            storeFile file('msixa_release.jks')
-            storePassword 'msixaplayer123'
+            keyAlias 'musixaupload'
+            keyPassword 'musixaplay2026'
+            storeFile file('musixa_upload.jks')
+            storePassword 'musixaplay2026'
         }
     }
 

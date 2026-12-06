@@ -15,7 +15,6 @@ import 'package:musixa_player/widgets/song_thumbnail_widget.dart';
 import 'package:musixa_player/widgets/mini_player.dart';
 import 'package:musixa_player/screens/now_playing_screen.dart';
 import 'package:musixa_player/screens/home_screen.dart';
-import 'package:musixa_player/screens/admin/admin_dashboard_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -332,7 +331,7 @@ void main() {
 
   group('8. Deep Audit & Edge Case Resilience Tests', () {
     test('Safe URI encoding handles spaces and brackets without FormatException', () {
-      const rawUrl = 'https://pub-d4f2e58dc2594d0c8dc1f30bbae4344f.r2.dev/songs/01 - Song [320kbps] (Official).mp3';
+      const rawUrl = 'https://cdn.example.com/songs/01 - Song [320kbps] (Official).mp3';
       final parsed = Uri.tryParse(rawUrl) ?? Uri.parse(Uri.encodeFull(rawUrl));
       expect(parsed, isNotNull);
       expect(parsed.scheme, 'https');
@@ -419,7 +418,7 @@ void main() {
       expect(isNewer, isTrue);
     });
 
-    test('MiniPlayer, HomeScreen and AdminDashboardScreen compile and instantiate cleanly', () {
+    test('MiniPlayer and HomeScreen compile and instantiate cleanly', () {
       expect(const MiniPlayer(), isNotNull);
       expect(const HomeScreen(), isNotNull);
     });

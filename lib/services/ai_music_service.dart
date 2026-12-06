@@ -142,13 +142,13 @@ class AiMusicService {
     // 2. Replace underscores with spaces
     rawTitle = rawTitle.replaceAll('_', ' ');
 
-    // 3. Remove promotional tags, website watermarks & bitrate notes
+    // 3. Remove promotional tags & bitrate notes
     rawTitle = rawTitle.replaceAll(
-      RegExp(r'\[.*?(djbaap|songspk|pagalworld|mr-jatt|pendujatt|naasongs|hungama|wynk|gaana|jiosaavn|youtube|remix|320kbps|128kbps|192kbps|kbps|official|audio|video|lyric|hd|4k|hq|rip).*?\]', caseSensitive: false),
+      RegExp(r'\[.*?(remix|320kbps|128kbps|192kbps|kbps|official|audio|video|lyric|lyrics|hd|4k|hq|rip).*?\]', caseSensitive: false),
       '',
     );
     rawTitle = rawTitle.replaceAll(
-      RegExp(r'\(.*?(djbaap|songspk|pagalworld|mr-jatt|pendujatt|naasongs|hungama|wynk|gaana|jiosaavn|youtube|remix|320kbps|128kbps|192kbps|kbps|official|audio|video|lyric|hd|4k|hq|rip).*?\)', caseSensitive: false),
+      RegExp(r'\(.*?(remix|320kbps|128kbps|192kbps|kbps|official|audio|video|lyric|lyrics|hd|4k|hq|rip).*?\)', caseSensitive: false),
       '',
     );
 
@@ -282,7 +282,7 @@ class AiMusicService {
     for (final song in songs) {
       final cleaned = cleanAndOptimizeSong(song);
       final rawAlbum = cleaned.album.trim();
-      final albumName = (rawAlbum.isNotEmpty && rawAlbum.toLowerCase() != 'msixa library' && rawAlbum.toLowerCase() != 'musixa library')
+      final albumName = (rawAlbum.isNotEmpty && rawAlbum.toLowerCase() != 'musixa library')
           ? rawAlbum
           : (song.subCategory != null && song.subCategory!.trim().isNotEmpty
               ? song.subCategory!.trim()

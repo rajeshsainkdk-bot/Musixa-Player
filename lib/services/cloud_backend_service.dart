@@ -101,7 +101,7 @@ class CloudBackendService extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
 
-    // Ensure 100% Musixa isolation: purge any legacy cross-synced Msixa songs/users from local cache
+    // Clean local isolation key for Play Store catalog cache
     const keyMusixaPurge = 'musixa_isolated_clean_v12_hard_reset';
     if (!(prefs.getBool(keyMusixaPurge) ?? false)) {
       await prefs.remove(_keyAllUsers);
@@ -837,22 +837,10 @@ class CloudBackendService extends ChangeNotifier {
     for (final s in _communitySongs) {
       _deletedSongIds.add(s.id);
     }
-    // Also mark all curated catalog IDs as deleted so they cannot re-seed
+    // Mark all curated catalog IDs as deleted so they cannot re-seed
     for (final s in CatalogService.getCuratedSongs()) {
       _deletedSongIds.add(s.id);
     }
-    // Hard-tombstone all legacy cross-synced songs
-    const legacyIds = [
-      'msixa_bhakti_01', 'msixa_bhakti_02', 'msixa_bhakti_03', 'msixa_bhakti_04', 'msixa_bhakti_05',
-      'msixa_bhakti_06', 'msixa_bhakti_07', 'msixa_bhakti_08', 'msixa_bhakti_09',
-      'msixa_punjabi_01', 'msixa_punjabi_02', 'msixa_punjabi_03', 'msixa_punjabi_04', 'msixa_punjabi_05', 'msixa_punjabi_06',
-      'msixa_indie_01', 'msixa_indie_02',
-      'Musixa_bhakti_01', 'Musixa_bhakti_02', 'Musixa_bhakti_03', 'Musixa_bhakti_04', 'Musixa_bhakti_05',
-      'Musixa_bhakti_06', 'Musixa_bhakti_07', 'Musixa_bhakti_08', 'Musixa_bhakti_09',
-      'Musixa_punjabi_01', 'Musixa_punjabi_02', 'Musixa_punjabi_03', 'Musixa_punjabi_04', 'Musixa_punjabi_05', 'Musixa_punjabi_06',
-      'Musixa_indie_01', 'Musixa_indie_02'
-    ];
-    _deletedSongIds.addAll(legacyIds);
     _communitySongs.clear();
     await _persistDeletedSongs();
     await _persistSongs();
@@ -1023,22 +1011,6 @@ class CloudBackendService extends ChangeNotifier {
       debugPrint('Reading shared users from R2: $e');
     }
 
-    // Strictly purge any legacy Msixa users that leaked previously
-    final beforeClean = _allUsers.length;
-    _allUsers.removeWhere((u) =>
-        u.email.toLowerCase().endsWith('@msixa.com') ||
-        u.fullName.toLowerCase().contains('msixa') ||
-        u.uid.startsWith('msixa_') ||
-        u.email.toLowerCase() == 'supertenchical@gmail.com' ||
-        u.email.toLowerCase() == 'rahul2528babu@gmail.com' ||
-        u.email.toLowerCase() == 'gs304502@gmail.com' ||
-        u.email.toLowerCase() == 'anmolgoswamichandsen@gmail.com' ||
-        u.uid.startsWith('user_17941') ||
-        u.uid.startsWith('user_17942'));
-    if (_allUsers.length != beforeClean) {
-      hasChanges = true;
-    }
-
     if (hasChanges) {
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -1056,12 +1028,6 @@ class CloudBackendService extends ChangeNotifier {
       for (final item in jsonList) {
         try {
           final user = UserProfile.fromJson(item as Map<String, dynamic>);
-          // Strictly reject any Msixa platform users
-          if (user.email.toLowerCase().endsWith('@msixa.com') ||
-              user.fullName.toLowerCase().contains('msixa') ||
-              user.uid.startsWith('msixa_')) {
-            continue;
-          }
           final digitsOnly = user.phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
           final last10 = digitsOnly.length >= 10 ? digitsOnly.substring(digitsOnly.length - 10) : digitsOnly;
           final idx = _allUsers.indexWhere((u) {
@@ -1172,18 +1138,6 @@ class CloudBackendService extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint('Reading shared songs from R2: $e');
-    }
-
-    // Strictly purge any legacy Msixa songs that leaked previously
-    final beforeSongClean = _communitySongs.length;
-    _communitySongs.removeWhere((s) =>
-        s.streamUrl.contains('msixa-music') ||
-        s.streamUrl.contains('pub-d4f2e58dc2594d0c8dc1f30bbae4344f') ||
-        s.id.startsWith('msixa_') ||
-        (s.uploadedBy?.toLowerCase().contains('msixa') ?? false) ||
-        (s.uploaderName?.toLowerCase().contains('msixa') ?? false));
-    if (_communitySongs.length != beforeSongClean) {
-      hasChanges = true;
     }
 
     if (hasChanges) {
