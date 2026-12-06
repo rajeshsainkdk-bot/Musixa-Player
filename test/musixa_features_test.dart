@@ -654,12 +654,13 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await LanguageService().init();
-      await CloudBackendService().init();
-      await R2StorageService().init();
+      await tester.runAsync(() async {
+        await LanguageService().init();
+        await CloudBackendService().init();
+        await R2StorageService().init();
+      });
 
       final provider = PlayerProvider();
-      await Future.delayed(const Duration(milliseconds: 50));
 
       await tester.pumpWidget(
         MultiProvider(
