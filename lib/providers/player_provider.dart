@@ -32,6 +32,7 @@ class PlayerProvider extends ChangeNotifier {
 
   bool _isLoadingTrending = false;
   bool _isRefreshingCatalog = false;
+  bool _isDisposed = false;
   bool _isSearching = false;
   bool _isScanningDevice = false;
   bool _hasDevicePermission = false;
@@ -560,7 +561,15 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   @override
+  void notifyListeners() {
+    if (!_isDisposed) {
+      super.notifyListeners();
+    }
+  }
+
+  @override
   void dispose() {
+    _isDisposed = true;
     _cloudSyncTimer?.cancel();
     _sleepTimer?.cancel();
     CloudBackendService().removeListener(_onBackendCatalogUpdated);

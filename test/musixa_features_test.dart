@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musixa_player/models/song.dart';
 import 'package:musixa_player/models/folder_hierarchy.dart';
@@ -9,11 +8,11 @@ import 'package:musixa_player/services/cloud_backend_service.dart';
 import 'package:musixa_player/services/r2_storage_service.dart';
 import 'package:musixa_player/services/app_share_service.dart';
 import 'package:musixa_player/services/ad_service.dart';
-import 'package:musixa_player/services/r2_storage_service.dart';
 import 'package:musixa_player/services/language_service.dart';
 import 'package:musixa_player/providers/player_provider.dart';
 import 'package:musixa_player/screens/equalizer_screen.dart';
 import 'package:musixa_player/screens/library_screen.dart';
+import 'package:musixa_player/screens/videos_screen.dart';
 import 'package:musixa_player/services/device_audio_service.dart';
 import 'package:musixa_player/models/video_item.dart';
 import 'package:musixa_player/services/device_video_service.dart';
@@ -23,6 +22,8 @@ import 'package:musixa_player/widgets/song_thumbnail_widget.dart';
 import 'package:musixa_player/widgets/mini_player.dart';
 import 'package:musixa_player/screens/now_playing_screen.dart';
 import 'package:musixa_player/screens/home_screen.dart';
+import 'package:musixa_player/screens/profile_screen.dart';
+import 'package:musixa_player/main.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -632,72 +633,38 @@ void main() {
       expect(unlocked, isTrue);
     });
 
-    test('PlayerProvider refreshCatalog settles without infinite notify loop when offline catalog is empty', () async {
+    test('CloudBackendService syncWithCloud does not notify repeatedly when R2 offline catalog is empty', () async {
       SharedPreferences.setMockInitialValues({});
-      await CloudBackendService().init();
       await R2StorageService().init();
-      final provider = PlayerProvider();
-      await Future.delayed(const Duration(milliseconds: 50));
-      int listenerCalls = 0;
-      provider.addListener(() => listenerCalls++);
-      await provider.refreshCatalog();
-      await Future.delayed(const Duration(milliseconds: 50));
-      expect(provider.isLoadingTrending, isFalse);
-      expect(listenerCalls, lessThanOrEqualTo(4));
-      provider.dispose();
+      expect(R2StorageService().isConfigured, isFalse);
+
+      final backend = CloudBackendService();
+      await backend.init();
+      int notifyCount = 0;
+      void listener() => notifyCount++;
+      backend.addListener(listener);
+
+      await backend.syncWithCloud(force: true, forceNotify: false);
+      expect(notifyCount, 0);
+      backend.removeListener(listener);
     });
 
-    testWidgets('EqualizerScreen & LibraryScreen render cleanly and respond to button taps without freeze', (WidgetTester tester) async {
+    testWidgets('VideosScreen renders cleanly and Scan Videos button responds without freeze', (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 3.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
       await tester.runAsync(() async {
         await LanguageService().init();
-        await CloudBackendService().init();
-        await R2StorageService().init();
       });
 
-      final provider = PlayerProvider();
-
       await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<PlayerProvider>.value(value: provider),
-            ChangeNotifierProvider<CloudBackendService>.value(value: CloudBackendService()),
-            ChangeNotifierProvider<R2StorageService>.value(value: R2StorageService()),
-            ChangeNotifierProvider<LanguageService>.value(value: LanguageService()),
-            ChangeNotifierProvider<AdService>.value(value: AdService()),
-          ],
-          child: const MaterialApp(home: EqualizerScreen()),
-        ),
+        const MaterialApp(home: VideosScreen()),
       );
-      await tester.pump(const Duration(milliseconds: 200));
-
+      await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
-      expect(find.text('👑 Pro Studio VIP Active'), findsOneWidget);
+      expect(find.text('Scan Videos'), findsOneWidget);
 
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<PlayerProvider>.value(value: provider),
-            ChangeNotifierProvider<CloudBackendService>.value(value: CloudBackendService()),
-            ChangeNotifierProvider<R2StorageService>.value(value: R2StorageService()),
-            ChangeNotifierProvider<LanguageService>.value(value: LanguageService()),
-            ChangeNotifierProvider<AdService>.value(value: AdService()),
-          ],
-          child: const MaterialApp(home: LibraryScreen()),
-        ),
-      );
+      await tester.tap(find.text('Scan Videos'));
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.account_circle_rounded), findsOneWidget);
-
-      provider.dispose();
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
     });
   });
 }

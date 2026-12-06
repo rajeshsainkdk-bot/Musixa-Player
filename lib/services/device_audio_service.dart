@@ -10,16 +10,20 @@ class DeviceAudioService {
   /// Requests storage and media audio permissions from the user
   Future<bool> requestPermission() async {
     if (Platform.isAndroid) {
-      // Return immediately if already granted on either API 33+ or API <= 32
-      if (await hasPermission()) return true;
+      try {
+        // Return immediately if already granted on either API 33+ or API <= 32
+        if (await hasPermission()) return true;
 
-      // For Android 13+ (SDK 33+), request READ_MEDIA_AUDIO
-      final audioReq = await Permission.audio.request();
-      if (audioReq.isGranted) return true;
+        // For Android 13+ (SDK 33+), request READ_MEDIA_AUDIO
+        final audioReq = await Permission.audio.request();
+        if (audioReq.isGranted) return true;
 
-      // For Android 12 and below, fallback to storage permission
-      final storageReq = await Permission.storage.request();
-      return storageReq.isGranted;
+        // For Android 12 and below, fallback to storage permission
+        final storageReq = await Permission.storage.request();
+        return storageReq.isGranted;
+      } catch (_) {
+        return false;
+      }
     }
     return true;
   }
@@ -45,11 +49,15 @@ class DeviceAudioService {
   /// Checks if permission is already granted
   Future<bool> hasPermission() async {
     if (Platform.isAndroid) {
-      final audioStatus = await Permission.audio.status;
-      if (audioStatus.isGranted) return true;
+      try {
+        final audioStatus = await Permission.audio.status;
+        if (audioStatus.isGranted) return true;
 
-      final storageStatus = await Permission.storage.status;
-      return storageStatus.isGranted;
+        final storageStatus = await Permission.storage.status;
+        return storageStatus.isGranted;
+      } catch (_) {
+        return false;
+      }
     }
     return true;
   }
