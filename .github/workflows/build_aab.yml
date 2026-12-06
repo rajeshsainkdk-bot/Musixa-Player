@@ -929,8 +929,8 @@ jobs:
                   print("Updated ext.kotlin_version to 1.9.24 in android/build.gradle")
           EOF
 
-          sed -i 's/minSdkVersion .*/minSdkVersion = 21/' android/app/build.gradle || true
-          sed -i 's/minSdk = .*/minSdk = 21/' android/app/build.gradle || true
+          sed -i 's/minSdkVersion .*/minSdkVersion = 24/' android/app/build.gradle || true
+          sed -i 's/minSdk = .*/minSdk = 24/' android/app/build.gradle || true
           sed -i 's/compileSdkVersion .*/compileSdkVersion = 35/' android/app/build.gradle || true
           sed -i 's/compileSdk = .*/compileSdk = 35/' android/app/build.gradle || true
           sed -i 's/targetSdkVersion .*/targetSdkVersion = 35/' android/app/build.gradle || true
