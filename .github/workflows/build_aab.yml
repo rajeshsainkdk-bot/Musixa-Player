@@ -7,6 +7,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -1047,3 +1050,21 @@ jobs:
         with:
           name: Musixa-Player-Verification-APK
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Publish Direct Release Files (AAB & APK)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp build/app/outputs/bundle/release/app-release.aab musixa-player-playstore.aab
+          cp build/app/outputs/flutter-apk/app-release.apk musixa-player-verification.apk
+          TAG="playstore-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" musixa-player-playstore.aab musixa-player-verification.apk --clobber
+            gh release edit "$TAG" --title "Musixa Player v1.0.${{ github.run_number }} (Play Store Ready)" --notes "Signed Play Store AAB (com.musixa.player, build $((2000 + ${{ github.run_number }}))) and Verification APK."
+          else
+            gh release create "$TAG" musixa-player-playstore.aab musixa-player-verification.apk \
+              --title "Musixa Player v1.0.${{ github.run_number }} (Play Store Ready)" \
+              --notes "Signed Play Store AAB (com.musixa.player, build $((2000 + ${{ github.run_number }}))) and Verification APK." \
+              --latest
+          fi
