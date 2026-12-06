@@ -110,7 +110,7 @@ class EqualizerScreen extends StatelessWidget {
                                     Text(
                                       isUnlocked
                                           ? 'Ultra-low distortion studio sound enabled'
-                                          : 'Watch a 30s video to unlock Pro FX for 24 hours',
+                                          : 'Enable Pro 10-Band EQ & 3D Bass',
                                       style: TextStyle(
                                         color: Colors.white.withOpacity(0.7),
                                         fontSize: 11,

@@ -9,12 +9,11 @@ import 'services/language_service.dart';
 import 'services/r2_storage_service.dart';
 import 'services/ad_service.dart';
 import 'screens/main_navigation_screen.dart';
-import 'screens/auth/auth_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Background Non-blocking AdMob initialization
+  // Initialize local pro audio & ad-free service
   AdService().initialize().catchError((_) {});
 
   // Initialize background audio playback with system notification controls

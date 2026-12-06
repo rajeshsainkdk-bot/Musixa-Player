@@ -6,6 +6,7 @@ import 'package:musixa_player/models/folder_hierarchy.dart';
 import 'package:musixa_player/services/cloud_backend_service.dart';
 import 'package:musixa_player/services/r2_storage_service.dart';
 import 'package:musixa_player/services/app_share_service.dart';
+import 'package:musixa_player/services/ad_service.dart';
 import 'package:musixa_player/services/device_audio_service.dart';
 import 'package:musixa_player/models/video_item.dart';
 import 'package:musixa_player/services/device_video_service.dart';
@@ -612,6 +613,16 @@ void main() {
       );
       await backend.reportSong(s);
       expect(backend.deletedSongIds.contains('ugc_test_song'), isTrue);
+    });
+
+    test('AdService runs 100% ad-free with Pro EQ unlocked out of the box', () async {
+      final adService = AdService();
+      await adService.initialize();
+      expect(adService.isAdFree, isTrue);
+      expect(adService.isProFeatureUnlocked, isTrue);
+      bool unlocked = false;
+      adService.showRewardedAdForProUnlock(onUnlocked: () => unlocked = true);
+      expect(unlocked, isTrue);
     });
   });
 }

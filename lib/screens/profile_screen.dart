@@ -1,23 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../providers/player_provider.dart';
 import '../services/cloud_backend_service.dart';
 import '../services/language_service.dart';
 import '../services/update_service.dart';
 import '../services/app_share_service.dart';
-import '../theme/app_colors.dart';
 import '../widgets/mini_player.dart';
-import 'auth/auth_screen.dart';
 import 'equalizer_screen.dart';
 
 /// ==========================================
-/// SCREEN 3: MY PROFILE SCREEN
-/// Matching UI Reference (Mockup Screen 3)
+/// SCREEN 3: MY PROFILE SCREEN (Zero-PII Local Profile)
+/// Stores only an optional on-device listener name & local preferences.
 /// ==========================================
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({Key? key}) : super(key: key);
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  static const String _listenerNameKey = 'musixa_listener_name';
+  String _listenerName = 'Musixa Listener';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadListenerName();
+  }
+
+  Future<void> _loadListenerName() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_listenerNameKey)?.trim();
+      if (saved != null && saved.isNotEmpty && mounted) {
+        setState(() => _listenerName = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveListenerName(String name) async {
+    final cleaned = name.trim().isEmpty ? 'Musixa Listener' : name.trim();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_listenerNameKey, cleaned);
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _listenerName = cleaned);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +60,9 @@ class ProfileScreen extends StatelessWidget {
       builder: (context, _) {
         final backend = Provider.of<CloudBackendService>(context);
         final lang = LanguageService();
-        final user = backend.currentUser;
+        final avatarLetter = _listenerName.isNotEmpty
+            ? _listenerName.substring(0, 1).toUpperCase()
+            : 'M';
 
         return Scaffold(
           backgroundColor: const Color(0xFF070B14),
@@ -62,77 +98,74 @@ class ProfileScreen extends StatelessWidget {
                 Center(
                   child: Column(
                     children: [
-                      Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          // Outer Neon Glow Ring
-                          Container(
-                            width: 96,
-                            height: 96,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const SweepGradient(
-                                colors: [
-                                  Color(0xFF00E5FF),
-                                  Color(0xFF7C4DFF),
-                                  Color(0xFFFF007A),
-                                  Color(0xFF00E5FF),
+                      GestureDetector(
+                        onTap: () => _showEditNameDialog(context),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const SweepGradient(
+                                  colors: [
+                                    Color(0xFF00E5FF),
+                                    Color(0xFF7C4DFF),
+                                    Color(0xFFFF007A),
+                                    Color(0xFF00E5FF),
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF7C4DFF).withOpacity(0.5),
+                                    blurRadius: 16,
+                                    spreadRadius: 2,
+                                  ),
                                 ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF7C4DFF).withOpacity(0.5),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                ),
-                              ],
                             ),
-                          ),
-                          // Inner Dark Container
-                          Container(
-                            width: 86,
-                            height: 86,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF070B14),
-                            ),
-                            child: Center(
-                              child: Text(
-                                (user?.fullName.isNotEmpty == true)
-                                    ? user!.fullName.substring(0, 1).toUpperCase()
-                                    : 'M',
-                                style: GoogleFonts.syne(
-                                  fontSize: 34,
-                                  fontWeight: FontWeight.bold,
-                                  foreground: Paint()
-                                    ..shader = const LinearGradient(
-                                      colors: [Color(0xFF00E5FF), Color(0xFF7C4DFF)],
-                                    ).createShader(const Rect.fromLTWH(0, 0, 40, 40)),
-                                ),
-                              ),
-                            ),
-                          ),
-                          // Pencil Edit Badge at bottom right
-                          Positioned(
-                            bottom: 2,
-                            right: 2,
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF00E5FF),
+                            Container(
+                              width: 86,
+                              height: 86,
+                              decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                border: Border.all(color: const Color(0xFF070B14), width: 2),
+                                color: Color(0xFF070B14),
                               ),
-                              child: const Icon(Icons.edit_rounded, color: Colors.black, size: 14),
+                              child: Center(
+                                child: Text(
+                                  avatarLetter,
+                                  style: GoogleFonts.syne(
+                                    fontSize: 34,
+                                    fontWeight: FontWeight.bold,
+                                    foreground: Paint()
+                                      ..shader = const LinearGradient(
+                                        colors: [Color(0xFF00E5FF), Color(0xFF7C4DFF)],
+                                      ).createShader(const Rect.fromLTWH(0, 0, 40, 40)),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                            Positioned(
+                              bottom: 2,
+                              right: 2,
+                              child: Container(
+                                width: 26,
+                                height: 26,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF00E5FF),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: const Color(0xFF070B14), width: 2),
+                                ),
+                                child: const Icon(Icons.edit_rounded, color: Colors.black, size: 14),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 12),
-                      // User Name
                       Text(
-                        (user?.fullName.isNotEmpty == true) ? user!.fullName : 'Musixa User',
+                        _listenerName,
                         style: GoogleFonts.syne(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -140,7 +173,6 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      // Subtitle
                       Text(
                         'Pro Audio & Video Player',
                         style: GoogleFonts.outfit(
@@ -149,7 +181,6 @@ class ProfileScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      // Purple Free Account Badge
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                         decoration: BoxDecoration(
@@ -160,10 +191,10 @@ class ProfileScreen extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: const [
-                            Icon(Icons.workspace_premium_rounded, color: Color(0xFF00E5FF), size: 14),
+                            Icon(Icons.verified_user_rounded, color: Color(0xFF00E5FF), size: 14),
                             SizedBox(width: 4),
                             Text(
-                              'Free Account',
+                              'Ad-Free Local Edition',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
@@ -178,17 +209,17 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
 
-                // 2. Menu Item: My Account
+                // 2. Menu Item: Listener Preferences
                 _buildMenuItem(
                   icon: Icons.person_outline_rounded,
                   iconColor: const Color(0xFF00E5FF),
-                  title: 'My Account',
-                  subtitle: 'Manage your profile and preferences',
-                  onTap: () => _showAccountInfoDialog(context, user),
+                  title: 'Listener Profile',
+                  subtitle: 'On-device preferences (zero data collected)',
+                  onTap: () => _showLocalProfileDialog(context),
                 ),
                 const SizedBox(height: 10),
 
-                // 3. Highlighted VIP Menu Item: Sound FX & Equalizer (Screen 3 Highlight)
+                // 3. Highlighted VIP Menu Item: Sound FX & Equalizer
                 Container(
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
@@ -223,9 +254,9 @@ class ProfileScreen extends StatelessWidget {
                             Container(
                               width: 42,
                               height: 42,
-                              decoration: BoxDecoration(
+                              decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: const LinearGradient(
+                                gradient: LinearGradient(
                                   colors: [Color(0xFF7C4DFF), Color(0xFF00E5FF)],
                                 ),
                               ),
@@ -254,7 +285,7 @@ class ProfileScreen extends StatelessWidget {
                                           borderRadius: BorderRadius.circular(4),
                                         ),
                                         child: const Text(
-                                          'VIP',
+                                          'PRO',
                                           style: TextStyle(
                                             color: Color(0xFF00E5FF),
                                             fontSize: 9,
@@ -286,18 +317,18 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.favorite_outline_rounded,
                   iconColor: const Color(0xFFFF007A),
                   title: 'My Favourites',
-                  subtitle: 'Liked music and audio tracks',
+                  subtitle: 'Liked music and audio tracks stored locally',
                   onTap: () {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Favourites synced with your local library!')),
+                      const SnackBar(content: Text('Favourites saved locally in your Library tab!')),
                     );
                   },
                 ),
                 const SizedBox(height: 10),
 
-                // 5. Menu Item: Offline Media / Downloads
+                // 5. Menu Item: Offline Media
                 _buildMenuItem(
-                  icon: Icons.download_rounded,
+                  icon: Icons.folder_open_rounded,
                   iconColor: const Color(0xFF06B6D4),
                   title: 'Offline Media',
                   subtitle: 'Device music and videos scanner',
@@ -329,12 +360,12 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // 8. Menu Item: Privacy Policy & Terms
+                // 8. Menu Item: Privacy Policy & Data Safety
                 _buildMenuItem(
                   icon: Icons.privacy_tip_outlined,
                   iconColor: const Color(0xFF10B981),
                   title: 'Privacy Policy & Data Safety',
-                  subtitle: 'View permissions, AdMob & data deletion terms',
+                  subtitle: 'Zero personal data collected • Local-only permissions',
                   onTap: () => _openPrivacyPolicy(context),
                 ),
                 const SizedBox(height: 10),
@@ -349,43 +380,22 @@ class ProfileScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
 
-                // 10. Account Session & Mandatory Google Play Account Deletion Controls
-                if (user == null)
-                  _buildMenuItem(
-                    icon: Icons.login_rounded,
-                    iconColor: const Color(0xFF00E5FF),
-                    title: 'Sign In / Create Account',
-                    subtitle: 'Optional profile backup for playlists & favourites',
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AuthScreen(
-                            onAuthenticated: () {
-                              if (context.mounted) Navigator.pop(context);
-                            },
-                          ),
-                        ),
-                      );
-                    },
-                  )
-                else ...[
-                  _buildMenuItem(
-                    icon: Icons.logout_rounded,
-                    iconColor: const Color(0xFFF59E0B),
-                    title: 'Sign Out',
-                    subtitle: 'Sign out of ${user.fullName}',
-                    onTap: () => _confirmSignOut(context, backend),
-                  ),
-                  const SizedBox(height: 10),
-                  _buildMenuItem(
-                    icon: Icons.delete_forever_rounded,
-                    iconColor: const Color(0xFFEF4444),
-                    title: 'Delete Account & Data',
-                    subtitle: 'Permanently delete your account & saved user data',
-                    onTap: () => _confirmDeleteAccount(context, backend),
-                  ),
-                ],
+                // 10. Edit Local Listener Name & Clear Local App Data (Zero PII)
+                _buildMenuItem(
+                  icon: Icons.badge_outlined,
+                  iconColor: const Color(0xFF00E5FF),
+                  title: 'Edit Listener Name',
+                  subtitle: 'Customize your local on-device display name',
+                  onTap: () => _showEditNameDialog(context),
+                ),
+                const SizedBox(height: 10),
+                _buildMenuItem(
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: const Color(0xFFEF4444),
+                  title: 'Clear Local App Data',
+                  subtitle: 'Reset local preferences, favourites and resume history',
+                  onTap: () => _confirmClearLocalData(context, backend),
+                ),
                 const SizedBox(height: 24),
               ],
             ),
@@ -418,11 +428,11 @@ class ProfileScreen extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 38,
-                  height: 38,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     color: iconColor.withOpacity(0.12),
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: iconColor, size: 20),
                 ),
@@ -435,8 +445,8 @@ class ProfileScreen extends StatelessWidget {
                         title,
                         style: GoogleFonts.outfit(
                           color: Colors.white,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -456,38 +466,87 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showAccountInfoDialog(BuildContext context, dynamic user) {
+  void _showLocalProfileDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131A2A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
-          'Account Details',
+          'Listener Profile',
           style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _dialogRow('Name', user?.fullName ?? 'Musixa User'),
-            _dialogRow('User ID', user?.phoneNumber ?? 'Free Account'),
-            _dialogRow('Email', user?.email ?? 'user@musixa.app'),
-            _dialogRow('Status', 'Active / Pro Enabled'),
+            _dialogRow('Display Name', _listenerName),
+            _dialogRow('Storage Mode', 'On-Device Local Only'),
+            _dialogRow('Data Collected', 'None (Zero PII)'),
+            _dialogRow('Experience', 'Ad-Free • Pro FX Active'),
           ],
         ),
         actions: [
-          if (user != null)
-            TextButton(
-              onPressed: () {
-                Navigator.pop(ctx);
-                _confirmDeleteAccount(context, Provider.of<CloudBackendService>(context, listen: false));
-              },
-              child: const Text('Delete Account', style: TextStyle(color: Color(0xFFEF4444))),
-            ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _showEditNameDialog(context);
+            },
+            child: const Text('Edit Name', style: TextStyle(color: Color(0xFF00E5FF))),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close', style: TextStyle(color: Color(0xFF00E5FF))),
+            child: const Text('Close', style: TextStyle(color: Colors.white70)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showEditNameDialog(BuildContext context) {
+    final controller = TextEditingController(text: _listenerName);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131A2A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Edit Listener Name',
+          style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        content: TextField(
+          controller: controller,
+          maxLength: 32,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'Enter local display name',
+            hintStyle: const TextStyle(color: Colors.white38),
+            counterStyle: const TextStyle(color: Colors.white38),
+            filled: true,
+            fillColor: const Color(0xFF070B14),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.white.withOpacity(0.15)),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF00E5FF), foregroundColor: Colors.black),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _saveListenerName(controller.text);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Local display name updated on this device.')),
+                );
+              }
+            },
+            child: const Text('Save', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -501,7 +560,14 @@ class ProfileScreen extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text('$label:', style: const TextStyle(color: Colors.white60, fontSize: 12)),
-          Text(value, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );
@@ -567,10 +633,10 @@ class ProfileScreen extends StatelessWidget {
         title: Text('Privacy Policy & Data Safety', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
         content: const SingleChildScrollView(
           child: Text(
-            '1. Media Permissions: READ_MEDIA_AUDIO / READ_MEDIA_VIDEO are used strictly to scan and play audio & video stored locally on your device.\n\n'
-            '2. Accounts & Deletion: Account registration is optional. Passwords are stored using SHA-256 hashing. You can delete your account and associated data anytime from Profile -> Delete Account & Data, or email support@musixa.app.\n\n'
-            '3. Ads: Google AdMob uses device advertising identifiers to display banner and optional rewarded ads.\n\n'
-            '4. Copyright / DMCA: Report tracks in-app or contact support@musixa.app for 24-hour removal.',
+            '1. Zero Data Collection: Musixa Player requires no login or account and does not collect, upload, or share any personal data (no email, phone number, or passwords).\n\n'
+            '2. Local Media Permissions: READ_MEDIA_AUDIO / READ_MEDIA_VIDEO are used strictly on your device to discover and play local audio & video files.\n\n'
+            '3. Ad-Free Experience: Musixa Player contains no third-party advertising SDKs and does not access advertising identifiers.\n\n'
+            '4. Local Data Reset: You can clear your saved listener name, favourites, and playback preferences anytime from Profile -> Clear Local App Data.',
             style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
           ),
         ),
@@ -584,49 +650,15 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _confirmSignOut(BuildContext context, CloudBackendService backend) {
+  void _confirmClearLocalData(BuildContext context, CloudBackendService backend) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: const Color(0xFF131A2A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Sign Out', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Text('Clear Local App Data?', style: GoogleFonts.syne(color: const Color(0xFFEF4444), fontWeight: FontWeight.bold)),
         content: const Text(
-          'Are you sure you want to sign out of your Musixa profile? Offline playback will continue to work.',
-          style: TextStyle(color: Colors.white70, fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await backend.signOut();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Signed out cleanly')),
-                );
-              }
-            },
-            child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmDeleteAccount(BuildContext context, CloudBackendService backend) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131A2A),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Delete Account & Data?', style: GoogleFonts.syne(color: const Color(0xFFEF4444), fontWeight: FontWeight.bold)),
-        content: const Text(
-          'This permanently deletes your registered Musixa account profile, credentials, and associated saved preferences from this device. This action cannot be undone.',
+          'This clears your local listener display name, favourites, playlists, and playback preferences saved on this device. Your actual music and video files on storage will not be deleted.',
           style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
         ),
         actions: [
@@ -638,15 +670,20 @@ class ProfileScreen extends StatelessWidget {
             style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
             onPressed: () async {
               Navigator.pop(ctx);
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.remove(_listenerNameKey);
               await backend.deleteCurrentUserAccount();
+              if (mounted) {
+                setState(() => _listenerName = 'Musixa Listener');
+              }
               if (context.mounted) {
                 await Provider.of<PlayerProvider>(context, listen: false).reloadUserData(null);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Your account and user data have been permanently deleted.')),
+                  const SnackBar(content: Text('Local app preferences cleared cleanly.')),
                 );
               }
             },
-            child: const Text('Delete Forever', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Clear Data', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
