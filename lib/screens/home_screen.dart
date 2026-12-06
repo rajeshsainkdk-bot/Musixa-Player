@@ -186,7 +186,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               // Scan Device Audio Button
                               GestureDetector(
                                 onTap: () async {
-                                  await provider.scanDeviceAudio();
+                                  await provider.scanDeviceSongs();
                                   if (!context.mounted) return;
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
