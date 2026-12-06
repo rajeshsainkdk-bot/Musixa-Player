@@ -988,7 +988,7 @@ jobs:
                               print(f"Added AGP 8 namespace {pkg} to {bg}")
                       except Exception:
                           pass
-              if 'android {' in txt and 'org.jetbrains.kotlin.android' in txt and 'jvmTarget' not in txt:
+              if 'android {' in txt and ('org.jetbrains.kotlin.android' in txt or 'kotlin-android' in txt) and 'jvmTarget' not in txt:
                   target = '17' if 'VERSION_17' in txt else ('11' if 'VERSION_11' in txt else '1.8')
                   txt = txt.replace('android {', f'android {{\n    kotlinOptions {{\n        jvmTarget = "{target}"\n    }}', 1)
                   changed = True
