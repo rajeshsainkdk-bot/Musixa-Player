@@ -940,6 +940,7 @@ jobs:
           EOF
 
           python - << 'EOF'
+          import re
           with open('android/app/build.gradle', 'r') as f:
               content = f.read()
 
@@ -959,6 +960,8 @@ jobs:
 
           content = content.replace('signingConfig = signingConfigs.debug', 'signingConfig = signingConfigs.release')
           content = content.replace('signingConfig signingConfigs.debug', 'signingConfig signingConfigs.release')
+          content = re.sub(r'jvmTarget\s*=.*', "jvmTarget = '1.8'", content)
+          content += "\ntasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {\n    kotlinOptions {\n        jvmTarget = '1.8'\n    }\n}\n"
 
           with open('android/app/build.gradle', 'w') as f:
               f.write(content)
