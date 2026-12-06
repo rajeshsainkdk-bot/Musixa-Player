@@ -658,12 +658,15 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(home: VideosScreen()),
       );
-      await tester.pump(const Duration(milliseconds: 300));
+      // Wait on real VM event loop for _loadVideos() async futures, then pump frame
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 400)));
+      await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.text('Scan Videos'), findsOneWidget);
 
       await tester.tap(find.text('Scan Videos'));
-      await tester.pump(const Duration(milliseconds: 200));
+      await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
+      await tester.pump();
       expect(tester.takeException(), isNull);
     });
   });

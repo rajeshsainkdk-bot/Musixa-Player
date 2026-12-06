@@ -1031,7 +1031,18 @@ jobs:
       - name: Run Automated Release Gate Tests
         run: |
           rm -f test/widget_test.dart
-          flutter test test/musixa_features_test.dart
+          set +e
+          flutter test test/musixa_features_test.dart --reporter expanded > ci_test_output.txt 2>&1
+          TEST_EXIT=$?
+          cat ci_test_output.txt
+          exit $TEST_EXIT
+
+      - name: Publish Diagnostic Test Log on Failure
+        if: failure() && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload playstore-latest ci_test_output.txt --clobber || true
 
       - name: Build Google Play Store App Bundle (AAB)
         run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons --verbose
