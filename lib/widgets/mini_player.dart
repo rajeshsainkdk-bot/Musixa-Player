@@ -106,8 +106,11 @@ class MiniPlayer extends StatelessWidget {
 
                         // Favorite Heart
                         IconButton(
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.all(4),
+                            minimumSize: const Size(30, 34),
+                          ),
                           icon: Icon(
                             currentSong.isFavorite
                                 ? Icons.favorite_rounded
@@ -122,8 +125,11 @@ class MiniPlayer extends StatelessWidget {
 
                         // Play / Pause Button
                         IconButton(
-                          padding: const EdgeInsets.all(2),
-                          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.all(2),
+                            minimumSize: const Size(36, 36),
+                          ),
                           icon: provider.isBuffering
                               ? const SizedBox(
                                   width: 20,
@@ -138,19 +144,22 @@ class MiniPlayer extends StatelessWidget {
                                       ? Icons.pause_circle_filled_rounded
                                       : Icons.play_circle_fill_rounded,
                                   color: AppColors.accentCyan,
-                                  size: 34,
+                                  size: 32,
                                 ),
                           onPressed: () => provider.togglePlayPause(),
                         ),
 
                         // Next Song Button
                         IconButton(
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.all(4),
+                            minimumSize: const Size(30, 34),
+                          ),
                           icon: const Icon(
                             Icons.skip_next_rounded,
                             color: AppColors.textPrimary,
-                            size: 24,
+                            size: 23,
                           ),
                           onPressed: () => provider.next(),
                         ),
@@ -158,12 +167,15 @@ class MiniPlayer extends StatelessWidget {
                         // Close / Dismiss MiniPlayer Button
                         IconButton(
                           tooltip: 'Close Player',
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.all(4),
+                            minimumSize: const Size(28, 34),
+                          ),
                           icon: const Icon(
                             Icons.close_rounded,
                             color: AppColors.textMuted,
-                            size: 20,
+                            size: 19,
                           ),
                           onPressed: () => provider.stopAndClosePlayer(),
                         ),

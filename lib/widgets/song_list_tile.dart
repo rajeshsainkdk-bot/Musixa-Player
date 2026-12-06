@@ -80,7 +80,9 @@ class SongListTile extends StatelessWidget {
                           Flexible(
                             flex: 2,
                             child: Text(
-                              song.artist,
+                              song.artist.contains(' • 📁')
+                                  ? song.artist.split(' • 📁').first
+                                  : song.artist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -90,28 +92,9 @@ class SongListTile extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface,
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: Colors.white.withOpacity(0.12)),
-                            ),
-                            child: Text(
-                              song.genre,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
                           if (song.subCategory != null &&
                               song.subCategory!.trim().isNotEmpty &&
-                              song.subCategory!.trim().toLowerCase() != song.genre.trim().toLowerCase()) ...[
-                            const SizedBox(width: 4),
+                              song.subCategory!.trim().toLowerCase() != song.genre.trim().toLowerCase())
                             Flexible(
                               flex: 2,
                               child: Container(
@@ -132,23 +115,46 @@ class SongListTile extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                            )
+                          else
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: Colors.white.withOpacity(0.12)),
+                                ),
+                                child: Text(
+                                  song.genre,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ],
                         ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 6),
+                const SizedBox(width: 4),
 
                 // Favorite Heart Button
                 IconButton(
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.all(4),
+                    minimumSize: const Size(30, 32),
+                  ),
                   icon: Icon(
                     song.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                     color: song.isFavorite ? AppColors.accentPink : AppColors.textMuted,
-                    size: 20,
+                    size: 19,
                   ),
                   onPressed: () {
                     playerProvider?.toggleFavorite(song);
@@ -164,13 +170,15 @@ class SongListTile extends StatelessWidget {
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(width: 2),
 
                 // CC Attribution info button
                 IconButton(
-                  padding: const EdgeInsets.all(4),
-                  constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
-                  icon: const Icon(Icons.info_outline_rounded, color: AppColors.textMuted, size: 18),
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.all(4),
+                    minimumSize: const Size(28, 32),
+                  ),
+                  icon: const Icon(Icons.info_outline_rounded, color: AppColors.textMuted, size: 17),
                   tooltip: 'License Info',
                   onPressed: () => _showLicenseDetails(context, song),
                 ),
