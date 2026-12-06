@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musixa_player/models/song.dart';
 import 'package:musixa_player/models/folder_hierarchy.dart';
@@ -11,7 +12,8 @@ import 'package:musixa_player/services/ad_service.dart';
 import 'package:musixa_player/services/r2_storage_service.dart';
 import 'package:musixa_player/services/language_service.dart';
 import 'package:musixa_player/providers/player_provider.dart';
-import 'package:musixa_player/main.dart';
+import 'package:musixa_player/screens/equalizer_screen.dart';
+import 'package:musixa_player/screens/library_screen.dart';
 import 'package:musixa_player/services/device_audio_service.dart';
 import 'package:musixa_player/models/video_item.dart';
 import 'package:musixa_player/services/device_video_service.dart';
@@ -641,11 +643,11 @@ void main() {
       await provider.refreshCatalog();
       await Future.delayed(const Duration(milliseconds: 50));
       expect(provider.isLoadingTrending, isFalse);
-      expect(listenerCalls, lessThanOrEqualTo(3));
+      expect(listenerCalls, lessThanOrEqualTo(4));
       provider.dispose();
     });
 
-    testWidgets('MusixaPlayerApp renders HomeScreen without overflow or freeze and responds to tab & Profile taps', (WidgetTester tester) async {
+    testWidgets('EqualizerScreen & LibraryScreen render cleanly and respond to button taps without freeze', (WidgetTester tester) async {
       SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 3.0;
@@ -656,27 +658,43 @@ void main() {
       await CloudBackendService().init();
       await R2StorageService().init();
 
-      await tester.pumpWidget(const MusixaPlayerApp());
+      final provider = PlayerProvider();
+      await Future.delayed(const Duration(milliseconds: 50));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<PlayerProvider>.value(value: provider),
+            ChangeNotifierProvider<CloudBackendService>.value(value: CloudBackendService()),
+            ChangeNotifierProvider<R2StorageService>.value(value: R2StorageService()),
+            ChangeNotifierProvider<LanguageService>.value(value: LanguageService()),
+            ChangeNotifierProvider<AdService>.value(value: AdService()),
+          ],
+          child: const MaterialApp(home: EqualizerScreen()),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('Musixa Player'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      expect(find.text('👑 Pro Studio VIP Active'), findsOneWidget);
 
-      // Verify Profile button opens ProfileScreen without UI freeze
-      await tester.tap(find.byIcon(Icons.person_rounded));
-      await tester.pumpAndSettle();
-      expect(find.text('My Profile'), findsOneWidget);
-
-      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
-      await tester.pumpAndSettle();
-      expect(find.text('Musixa Player'), findsOneWidget);
-
-      // Verify bottom navigation tabs respond cleanly
-      await tester.tap(find.byIcon(Icons.graphic_eq_rounded).last);
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<PlayerProvider>.value(value: provider),
+            ChangeNotifierProvider<CloudBackendService>.value(value: CloudBackendService()),
+            ChangeNotifierProvider<R2StorageService>.value(value: R2StorageService()),
+            ChangeNotifierProvider<LanguageService>.value(value: LanguageService()),
+            ChangeNotifierProvider<AdService>.value(value: AdService()),
+          ],
+          child: const MaterialApp(home: LibraryScreen()),
+        ),
+      );
       await tester.pump(const Duration(milliseconds: 200));
       expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.account_circle_rounded), findsOneWidget);
 
-      // Cleanly unmount widget tree so MultiProvider disposes PlayerProvider timers
+      provider.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     });

@@ -564,7 +564,6 @@ class PlayerProvider extends ChangeNotifier {
     _cloudSyncTimer?.cancel();
     _sleepTimer?.cancel();
     CloudBackendService().removeListener(_onBackendCatalogUpdated);
-    _audioService.dispose();
     super.dispose();
   }
 }
