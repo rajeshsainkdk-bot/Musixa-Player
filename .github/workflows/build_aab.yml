@@ -191,6 +191,8 @@ jobs:
           import android.media.MediaPlayer
           import android.media.MediaExtractor
           import android.media.MediaFormat
+          import android.media.audiofx.Equalizer
+          import android.media.audiofx.BassBoost
           import com.ryanheise.audioservice.AudioServiceActivity
           import io.flutter.embedding.engine.FlutterEngine
           import io.flutter.plugin.common.MethodChannel
@@ -201,7 +203,18 @@ jobs:
               private var initialMediaMime: String? = null
               private var initialMediaName: String? = null
               private var syncAudioPlayer: MediaPlayer? = null
+              private var nativeEqualizer: Equalizer? = null
+              private var nativeBassBoost: BassBoost? = null
+              private var nativeEqSessionId: Int = -1
               private var isVideoPlaying = false
+
+              private fun releaseAudioFx() {
+                  try { nativeEqualizer?.release() } catch (_: Throwable) {}
+                  try { nativeBassBoost?.release() } catch (_: Throwable) {}
+                  nativeEqualizer = null
+                  nativeBassBoost = null
+                  nativeEqSessionId = -1
+              }
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -802,6 +815,56 @@ jobs:
                                   result.success(false)
                               }
                           }
+                          "applyAudioEqualizer" -> {
+                              val sessionId = call.argument<Int>("sessionId") ?: 0
+                              val enabled = call.argument<Boolean>("enabled") ?: true
+                              val gains = call.argument<List<Double>>("gains") ?: listOf(0.0, 0.0, 0.0, 0.0, 0.0)
+                              try {
+                                  if (sessionId > 0) {
+                                      if (nativeEqSessionId != sessionId || nativeEqualizer == null) {
+                                          releaseAudioFx()
+                                          nativeEqualizer = Equalizer(0, sessionId)
+                                          try {
+                                              nativeBassBoost = BassBoost(0, sessionId)
+                                          } catch (_: Throwable) {
+                                              nativeBassBoost = null
+                                          }
+                                          nativeEqSessionId = sessionId
+                                      }
+                                      nativeEqualizer?.let { eq ->
+                                          eq.enabled = enabled
+                                          val numBands = eq.numberOfBands.toInt()
+                                          val range = eq.bandLevelRange
+                                          val minMb = range[0].toInt()
+                                          val maxMb = range[1].toInt()
+                                          if (numBands > 0 && gains.isNotEmpty()) {
+                                              for (b in 0 until numBands) {
+                                                  val gIdx = ((b.toDouble() / numBands) * gains.size).toInt().coerceIn(0, gains.size - 1)
+                                                  val gainDb = gains[gIdx].toDouble()
+                                                  val targetMb = (gainDb * 100.0).toInt().coerceIn(minMb, maxMb)
+                                                  eq.setBandLevel(b.toShort(), targetMb.toShort())
+                                              }
+                                          }
+                                      }
+                                      nativeBassBoost?.let { bb ->
+                                          if (bb.strengthSupported) {
+                                              val subBassDb = if (gains.isNotEmpty()) gains[0].toDouble() else 0.0
+                                              if (enabled && subBassDb > 0.5) {
+                                                  bb.enabled = true
+                                                  val strength = ((subBassDb / 10.0) * 800.0).toInt().coerceIn(0, 1000)
+                                                  bb.setStrength(strength.toShort())
+                                              } else {
+                                                  bb.setStrength(0.toShort())
+                                                  bb.enabled = false
+                                              }
+                                          }
+                                      }
+                                  }
+                                  result.success(true)
+                              } catch (e: Throwable) {
+                                  result.success(false)
+                              }
+                          }
                           else -> result.notImplemented()
                       }
                   }
@@ -810,6 +873,7 @@ jobs:
 
               override fun onDestroy() {
                   super.onDestroy()
+                  releaseAudioFx()
                   try {
                       syncAudioPlayer?.stop()
                       syncAudioPlayer?.release()

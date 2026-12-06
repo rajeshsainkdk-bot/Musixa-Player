@@ -53,6 +53,7 @@ class PlayerProvider extends ChangeNotifier {
   // Equalizer
   EqualizerPreset _currentEqPreset = EqualizerPreset.defaultPresets.first;
   List<double> _bandGains = [0.0, 0.0, 0.0, 0.0, 0.0];
+  bool _isEqEnabled = true;
 
   List<Artist> _cachedArtists = [];
   List<Album> _cachedAlbums = [];
@@ -90,6 +91,7 @@ class PlayerProvider extends ChangeNotifier {
   int get sleepMinutesRemaining => _sleepMinutesRemaining;
   EqualizerPreset get currentEqPreset => _currentEqPreset;
   List<double> get bandGains => _bandGains;
+  bool get isEqEnabled => _isEqEnabled;
 
   // Stream getters for targeted widget progress updates without full-screen rebuilds
   Stream<Duration> get positionStream => _audioService.positionStream;
@@ -173,6 +175,7 @@ class PlayerProvider extends ChangeNotifier {
       orElse: () => EqualizerPreset.defaultPresets.first,
     );
     _bandGains = List<double>.from(eqData['gains']);
+    _audioService.setEqualizerSettings(enabled: _isEqEnabled, gains: _bandGains);
 
     // 3. Scan device audio in background so initial UI rendering is 0ms instantaneous!
     _hasDevicePermission = await _deviceAudioService.hasPermission();
@@ -289,6 +292,17 @@ class PlayerProvider extends ChangeNotifier {
 
   Future<void> pause() async {
     await _audioService.pause();
+    notifyListeners();
+  }
+
+  /// Stops active audio playback and dismisses the MiniPlayer cleanly
+  Future<void> stopAndClosePlayer() async {
+    await _audioService.stop();
+    _currentPosition = Duration.zero;
+    _totalDuration = Duration.zero;
+    _bufferedPosition = Duration.zero;
+    _isPlaying = false;
+    _isBuffering = false;
     notifyListeners();
   }
 
@@ -544,18 +558,28 @@ class PlayerProvider extends ChangeNotifier {
   }
 
   // Equalizer
+  void setEqEnabled(bool enabled) {
+    _isEqEnabled = enabled;
+    _audioService.setEqualizerSettings(enabled: _isEqEnabled, gains: _bandGains);
+    notifyListeners();
+  }
+
   void setEqPreset(EqualizerPreset preset) {
+    _isEqEnabled = true;
     _currentEqPreset = preset;
     _bandGains = List<double>.from(preset.bandGains);
     _storageService.saveEqualizerSettings(preset.name, _bandGains);
+    _audioService.setEqualizerSettings(enabled: _isEqEnabled, gains: _bandGains);
     notifyListeners();
   }
 
   void updateBandGain(int index, double gain) {
     if (index >= 0 && index < _bandGains.length) {
+      _isEqEnabled = true;
       _bandGains[index] = gain;
       _currentEqPreset = const EqualizerPreset(name: 'Custom', bandGains: []);
       _storageService.saveEqualizerSettings('Custom', _bandGains);
+      _audioService.setEqualizerSettings(enabled: _isEqEnabled, gains: _bandGains);
       notifyListeners();
     }
   }

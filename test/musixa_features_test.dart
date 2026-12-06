@@ -19,6 +19,7 @@ import 'package:musixa_player/services/device_video_service.dart';
 import 'package:musixa_player/services/ai_music_service.dart';
 import 'package:musixa_player/services/ai_artwork_service.dart';
 import 'package:musixa_player/widgets/song_thumbnail_widget.dart';
+import 'package:musixa_player/widgets/song_list_tile.dart';
 import 'package:musixa_player/widgets/mini_player.dart';
 import 'package:musixa_player/screens/now_playing_screen.dart';
 import 'package:musixa_player/screens/home_screen.dart';
@@ -668,6 +669,48 @@ void main() {
       await tester.runAsync(() => Future.delayed(const Duration(milliseconds: 300)));
       await tester.pump();
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('SongListTile renders long folder names without overlapping Like icon on narrow phones', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final longFolderSong = Song(
+        id: 'long_folder_song',
+        title: 'Very Long Song Title For Overflow Regression Testing',
+        artist: 'Artist Name • 📁 Download/Music/Rajasthani/FavoriteHits2026',
+        album: 'Favorites',
+        duration: 245,
+        streamUrl: '/storage/emulated/0/Download/Music/Rajasthani/FavoriteHits2026/song.mp3',
+        coverUrl: '',
+        genre: 'Offline',
+        subCategory: 'Download/Music/Rajasthani/FavoriteHits2026',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SongListTile(
+              song: longFolderSong,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      final heartFinder = find.byIcon(Icons.favorite_border_rounded);
+      final folderTextFinder = find.text('Download/Music/Rajasthani/FavoriteHits2026');
+      expect(heartFinder, findsOneWidget);
+      expect(folderTextFinder, findsOneWidget);
+      expect(
+        tester.getRect(folderTextFinder).right <= tester.getRect(heartFinder).left,
+        isTrue,
+      );
     });
   });
 }

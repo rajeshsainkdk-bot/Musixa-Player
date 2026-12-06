@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import '../models/song.dart';
@@ -6,6 +7,7 @@ import '../models/song.dart';
 enum RepeatMode { off, all, one }
 
 class AudioPlayerService {
+  static const MethodChannel _fxChannel = MethodChannel('com.musixa.player/app_share');
   // Singleton pattern to guarantee only ONE AudioPlayer instance across the entire app
   static final AudioPlayerService _instance = AudioPlayerService._internal();
   factory AudioPlayerService() => _instance;
@@ -21,6 +23,9 @@ class AudioPlayerService {
   RepeatMode _repeatMode = RepeatMode.off;
   bool _isShuffle = false;
   List<int> _shuffleIndices = [];
+  bool _eqEnabled = true;
+  List<double> _eqGains = [0.0, 0.0, 0.0, 0.0, 0.0];
+  int? _lastAudioSessionId;
 
   // Concurrency token to cancel previous loading operations and prevent two songs playing at once
   int _sessionToken = 0;
@@ -55,6 +60,36 @@ class AudioPlayerService {
         _currentSong = _queue[index];
       }
     });
+
+    // Bind native Android Equalizer & BassBoost whenever ExoPlayer creates/changes audio session
+    _player.androidAudioSessionIdStream.listen((sessionId) {
+      if (sessionId != null && sessionId > 0) {
+        _lastAudioSessionId = sessionId;
+        _applyNativeEqualizer(sessionId);
+      }
+    });
+  }
+
+  Future<void> setEqualizerSettings({
+    required bool enabled,
+    required List<double> gains,
+  }) async {
+    _eqEnabled = enabled;
+    _eqGains = List<double>.from(gains);
+    final sessionId = _player.androidAudioSessionId ?? _lastAudioSessionId ?? 0;
+    if (sessionId > 0) {
+      await _applyNativeEqualizer(sessionId);
+    }
+  }
+
+  Future<void> _applyNativeEqualizer(int sessionId) async {
+    try {
+      await _fxChannel.invokeMethod('applyAudioEqualizer', {
+        'sessionId': sessionId,
+        'enabled': _eqEnabled,
+        'gains': _eqGains,
+      });
+    } catch (_) {}
   }
 
   void _handlePlaybackCompleted() {

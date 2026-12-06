@@ -22,7 +22,10 @@ class SongListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    PlayerProvider? playerProvider;
+    try {
+      playerProvider = Provider.of<PlayerProvider>(context, listen: false);
+    } catch (_) {}
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
@@ -52,11 +55,11 @@ class SongListTile extends StatelessWidget {
                   song: song,
                   size: 52,
                   borderRadius: 12,
-                  isPlaying: isCurrent && playerProvider.isPlaying,
+                  isPlaying: isCurrent && (playerProvider?.isPlaying ?? false),
                 ),
                 const SizedBox(width: 12),
 
-                // Title and Artist info
+                // Title and Artist / Folder info (bounded cleanly so badges never overlap Like icon)
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,13 +78,14 @@ class SongListTile extends StatelessWidget {
                       Row(
                         children: [
                           Flexible(
+                            flex: 2,
                             child: Text(
                               song.artist,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.textSecondary,
-                                fontSize: 13,
+                                fontSize: 12,
                               ),
                             ),
                           ),
@@ -95,6 +99,8 @@ class SongListTile extends StatelessWidget {
                             ),
                             child: Text(
                               song.genre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 10,
@@ -106,19 +112,24 @@ class SongListTile extends StatelessWidget {
                               song.subCategory!.trim().isNotEmpty &&
                               song.subCategory!.trim().toLowerCase() != song.genre.trim().toLowerCase()) ...[
                             const SizedBox(width: 4),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                              decoration: BoxDecoration(
-                                color: AppColors.accentCyan.withOpacity(0.12),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: AppColors.accentCyan.withOpacity(0.35)),
-                              ),
-                              child: Text(
-                                song.subCategory!.trim(),
-                                style: const TextStyle(
-                                  color: AppColors.accentCyan,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
+                            Flexible(
+                              flex: 2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentCyan.withOpacity(0.12),
+                                  borderRadius: BorderRadius.circular(4),
+                                  border: Border.all(color: AppColors.accentCyan.withOpacity(0.35)),
+                                ),
+                                child: Text(
+                                  song.subCategory!.trim(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.accentCyan,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
                             ),
@@ -128,32 +139,37 @@ class SongListTile extends StatelessWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 6),
 
                 // Favorite Heart Button
                 IconButton(
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
                   icon: Icon(
                     song.isFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                     color: song.isFavorite ? AppColors.accentPink : AppColors.textMuted,
                     size: 20,
                   ),
                   onPressed: () {
-                    playerProvider.toggleFavorite(song);
+                    playerProvider?.toggleFavorite(song);
                   },
                 ),
 
-                // Duration / Options
+                // Duration
                 Text(
                   song.formattedDuration,
                   style: const TextStyle(
                     color: AppColors.textMuted,
-                    fontSize: 12,
+                    fontSize: 11,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 2),
 
                 // CC Attribution info button
                 IconButton(
+                  padding: const EdgeInsets.all(4),
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 36),
                   icon: const Icon(Icons.info_outline_rounded, color: AppColors.textMuted, size: 18),
                   tooltip: 'License Info',
                   onPressed: () => _showLicenseDetails(context, song),

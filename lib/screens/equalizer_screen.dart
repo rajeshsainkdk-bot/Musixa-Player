@@ -48,104 +48,82 @@ class EqualizerScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Rewarded Video Pro Monetization Card
-                    ListenableBuilder(
-                      listenable: AdService(),
-                      builder: (context, _) {
-                        final adService = AdService();
-                        final isUnlocked = adService.isProFeatureUnlocked;
-
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isUnlocked
-                                  ? const [Color(0xFF065F46), Color(0xFF047857)]
-                                  : const [Color(0xFF1E1B4B), Color(0xFF31103F)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isUnlocked ? const Color(0xFF10B981) : const Color(0xFFFFB300).withOpacity(0.4),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (isUnlocked ? Colors.green : Colors.purple).withOpacity(0.2),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
+                    // Pro Studio Audio FX Card with live Hardware EQ & Bass Boost Toggle
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: provider.isEqEnabled
+                              ? const [Color(0xFF065F46), Color(0xFF047857)]
+                              : const [Color(0xFF1E1B4B), Color(0xFF31103F)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: provider.isEqEnabled
+                              ? const Color(0xFF10B981)
+                              : Colors.white24,
+                          width: 1,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (provider.isEqEnabled ? Colors.green : Colors.purple).withOpacity(0.2),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
                           ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.25),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  isUnlocked ? Icons.verified_rounded : Icons.workspace_premium_rounded,
-                                  color: isUnlocked ? const Color(0xFF34D399) : const Color(0xFFFFB300),
-                                  size: 24,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isUnlocked ? '👑 Pro Studio VIP Active' : '✨ Pro 10-Band EQ & 3D Bass',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      isUnlocked
-                                          ? 'Ultra-low distortion studio sound enabled'
-                                          : 'Enable Pro 10-Band EQ & 3D Bass',
-                                      style: TextStyle(
-                                        color: Colors.white.withOpacity(0.7),
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              if (!isUnlocked)
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFFFFB300),
-                                    foregroundColor: Colors.black,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.25),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              provider.isEqEnabled ? Icons.equalizer_rounded : Icons.music_off_rounded,
+                              color: provider.isEqEnabled ? const Color(0xFF34D399) : Colors.white60,
+                              size: 24,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  provider.isEqEnabled
+                                      ? '🎛️ Pro Studio FX Active'
+                                      : 'Studio FX Bypassed (Flat)',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
                                   ),
-                                  icon: const Icon(Icons.play_circle_fill_rounded, size: 16),
-                                  label: const Text('Unlock', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                                  onPressed: () {
-                                    adService.showRewardedAdForProUnlock(
-                                      onUnlocked: () {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('🎉 10-Band Pro Studio FX unlocked for 24 hours!'),
-                                            backgroundColor: Color(0xFF10B981),
-                                          ),
-                                        );
-                                      },
-                                    );
-                                  },
                                 ),
-                            ],
+                                const SizedBox(height: 2),
+                                Text(
+                                  provider.isEqEnabled
+                                      ? 'Hardware 5-Band EQ & Bass Boost active'
+                                      : 'Turn switch ON to enable EQ & Bass Boost',
+                                  style: TextStyle(
+                                    color: Colors.white.withOpacity(0.75),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        );
-                      },
+                          Switch(
+                            value: provider.isEqEnabled,
+                            activeColor: const Color(0xFF00E5FF),
+                            onChanged: (val) => provider.setEqEnabled(val),
+                          ),
+                        ],
+                      ),
                     ),
 
                     // Preset selector chips
@@ -222,20 +200,32 @@ class EqualizerScreen extends StatelessWidget {
 
                       // 5 Vertical Sliders
                       SizedBox(
-                        height: 200,
+                        height: 220,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceAround,
                           children: List.generate(5, (index) {
                             final gain = (index < gains.length) ? gains[index] : 0.0;
+                            final gainLabel = gain >= 0
+                                ? '+${gain.toStringAsFixed(1)}'
+                                : gain.toStringAsFixed(1);
 
                             return Column(
                               children: [
+                                Text(
+                                  '$gainLabel dB',
+                                  style: TextStyle(
+                                    color: provider.isEqEnabled ? AppColors.accentCyan : AppColors.textMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
                                 Expanded(
                                   child: RotatedBox(
                                     quarterTurns: 3,
                                     child: SliderTheme(
                                       data: SliderTheme.of(context).copyWith(
-                                        activeTrackColor: AppColors.accentCyan,
+                                        activeTrackColor: provider.isEqEnabled ? AppColors.accentCyan : AppColors.textMuted,
                                         inactiveTrackColor: AppColors.cardLight,
                                         thumbColor: Colors.white,
                                         trackHeight: 4,
