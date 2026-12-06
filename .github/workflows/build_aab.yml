@@ -916,8 +916,12 @@ jobs:
                   gp = f.read()
               if 'android.defaults.buildfeatures.buildconfig=true' not in gp:
                   gp += '\nandroid.defaults.buildfeatures.buildconfig=true\n'
-                  with open(gradle_props, 'w') as f:
-                      f.write(gp)
+              if 'android.suppressUnsupportedCompileSdk=' not in gp:
+                  gp += '\nandroid.suppressUnsupportedCompileSdk=36\n'
+              else:
+                  gp = re.sub(r'android\.suppressUnsupportedCompileSdk=.*', 'android.suppressUnsupportedCompileSdk=36', gp)
+              with open(gradle_props, 'w') as f:
+                  f.write(gp)
 
           if os.path.exists('android/build.gradle'):
               with open('android/build.gradle', 'r') as f:
@@ -931,10 +935,10 @@ jobs:
 
           sed -i 's/minSdkVersion .*/minSdkVersion = 24/' android/app/build.gradle || true
           sed -i 's/minSdk = .*/minSdk = 24/' android/app/build.gradle || true
-          sed -i 's/compileSdkVersion .*/compileSdkVersion = 35/' android/app/build.gradle || true
-          sed -i 's/compileSdk = .*/compileSdk = 35/' android/app/build.gradle || true
-          sed -i 's/targetSdkVersion .*/targetSdkVersion = 35/' android/app/build.gradle || true
-          sed -i 's/targetSdk = .*/targetSdk = 35/' android/app/build.gradle || true
+          sed -i 's/compileSdkVersion .*/compileSdkVersion = 36/' android/app/build.gradle || true
+          sed -i 's/compileSdk = .*/compileSdk = 36/' android/app/build.gradle || true
+          sed -i 's/targetSdkVersion .*/targetSdkVersion = 36/' android/app/build.gradle || true
+          sed -i 's/targetSdk = .*/targetSdk = 36/' android/app/build.gradle || true
           sed -i 's/applicationId .*/applicationId = "com.musixa.player"/' android/app/build.gradle || true
 
           cat << 'EOF' >> android/app/build.gradle
