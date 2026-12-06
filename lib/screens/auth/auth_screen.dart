@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/cloud_backend_service.dart';
 import '../../services/language_service.dart';
 import '../../providers/player_provider.dart';
@@ -587,6 +588,44 @@ class _AuthScreenState extends State<AuthScreen> {
                       _lang.t('auth_tagline'),
                       style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
                       textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: () async {
+                        final uri = Uri.parse('https://pub-d4f2e58dc2594d0c8dc1f30bbae4344f.r2.dev/privacy_policy.html');
+                        try {
+                          if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                            throw 'launch failed';
+                          }
+                        } catch (_) {
+                          if (!context.mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (ctx) => AlertDialog(
+                              backgroundColor: const Color(0xFF131A2A),
+                              title: const Text('Privacy Policy & Data Safety', style: TextStyle(color: Colors.white)),
+                              content: const Text(
+                                'Musixa Player uses local media permissions strictly for offline audio & video playback, Google AdMob for ads, and optional account profile sync with SHA-256 credential hashing. You can delete your account & data anytime in Profile -> Delete Account & Data, or contact support@musixa.app.',
+                                style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('OK', style: TextStyle(color: Color(0xFF00E5FF))),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+                      },
+                      child: const Text(
+                        'Privacy Policy • Account & Data Deletion Terms',
+                        style: TextStyle(
+                          color: Color(0xFF00E5FF),
+                          fontSize: 11,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
                     ),
                   ],
                 ),

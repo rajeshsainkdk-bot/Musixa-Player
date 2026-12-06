@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musixa_player/models/song.dart';
 import 'package:musixa_player/models/folder_hierarchy.dart';
 import 'package:musixa_player/services/cloud_backend_service.dart';
+import 'package:musixa_player/services/r2_storage_service.dart';
+import 'package:musixa_player/services/app_share_service.dart';
 import 'package:musixa_player/services/device_audio_service.dart';
 import 'package:musixa_player/models/video_item.dart';
 import 'package:musixa_player/services/device_video_service.dart';
@@ -558,6 +561,58 @@ void main() {
       expect(totalBucketBytes / (1024 * 1024 * 1024), 4.0);
       expect(remainingFreeBytes / (1024 * 1024 * 1024), 6.0);
       expect(usedPercentage, 40.0);
+    });
+  });
+
+  group('12. Google Play Store Policy Compliance & Data Safety Tests', () {
+    test('R2StorageService does not embed secret S3 credentials in Play Store build', () {
+      expect(R2StorageService.defaultSecretAccessKey, isEmpty);
+      expect(R2StorageService.defaultAccessKeyId, isEmpty);
+      expect(R2StorageService.defaultAccountId, isEmpty);
+    });
+
+    test('AppShareService points to official Google Play Store URL', () {
+      expect(AppShareService.playStoreUrl, 'https://play.google.com/store/apps/details?id=com.musixa.player');
+    });
+
+    test('CloudBackendService hashes passwords, disables hardcoded admin PIN, and supports account deletion', () async {
+      SharedPreferences.setMockInitialValues({});
+      final backend = CloudBackendService();
+      expect(await backend.authenticateAdmin('7777'), isFalse);
+
+      final hash = CloudBackendService.hashPassword('TestPass@123');
+      expect(hash, isNot('TestPass@123'));
+      expect(hash.length, 64);
+
+      final user = await backend.registerUser(
+        fullName: 'Play Reviewer',
+        phoneNumber: '9876543210',
+        email: 'reviewer@example.com',
+        password: 'TestPass@123',
+      );
+      expect(user.password, hash);
+      expect(backend.currentUser, isNotNull);
+
+      await backend.deleteCurrentUserAccount();
+      expect(backend.currentUser, isNull);
+      expect(backend.isPhoneRegistered('9876543210'), isFalse);
+    });
+
+    test('CloudBackendService reportSong immediately hides reported content', () async {
+      SharedPreferences.setMockInitialValues({});
+      final backend = CloudBackendService();
+      const s = Song(
+        id: 'ugc_test_song',
+        title: 'Sample Track',
+        artist: 'Artist',
+        album: 'Album',
+        duration: 120,
+        streamUrl: 'https://example.com/test.mp3',
+        coverUrl: '',
+        genre: 'Indie',
+      );
+      await backend.reportSong(s);
+      expect(backend.deletedSongIds.contains('ugc_test_song'), isTrue);
     });
   });
 }

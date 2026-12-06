@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../providers/player_provider.dart';
 import '../services/cloud_backend_service.dart';
 import '../services/language_service.dart';
 import '../services/update_service.dart';
 import '../services/app_share_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/mini_player.dart';
+import 'auth/auth_screen.dart';
 import 'equalizer_screen.dart';
 
 /// ==========================================
@@ -321,12 +324,22 @@ class ProfileScreen extends StatelessWidget {
                   icon: Icons.share_outlined,
                   iconColor: const Color(0xFF00E5FF),
                   title: 'Share Musixa Player',
-                  subtitle: 'Invite friends to use the app',
+                  subtitle: 'Share Google Play Store link with friends',
                   onTap: () => AppShareService.shareAppApk(),
                 ),
                 const SizedBox(height: 10),
 
-                // 8. Menu Item: About Musixa Player
+                // 8. Menu Item: Privacy Policy & Terms
+                _buildMenuItem(
+                  icon: Icons.privacy_tip_outlined,
+                  iconColor: const Color(0xFF10B981),
+                  title: 'Privacy Policy & Data Safety',
+                  subtitle: 'View permissions, AdMob & data deletion terms',
+                  onTap: () => _openPrivacyPolicy(context),
+                ),
+                const SizedBox(height: 10),
+
+                // 9. Menu Item: About Musixa Player
                 _buildMenuItem(
                   icon: Icons.info_outline_rounded,
                   iconColor: const Color(0xFF00E5FF),
@@ -334,6 +347,45 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: 'App version, license and info',
                   onTap: () => _showAboutDialog(context),
                 ),
+                const SizedBox(height: 10),
+
+                // 10. Account Session & Mandatory Google Play Account Deletion Controls
+                if (user == null)
+                  _buildMenuItem(
+                    icon: Icons.login_rounded,
+                    iconColor: const Color(0xFF00E5FF),
+                    title: 'Sign In / Create Account',
+                    subtitle: 'Optional profile backup for playlists & favourites',
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AuthScreen(
+                            onAuthenticated: () {
+                              if (context.mounted) Navigator.pop(context);
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                else ...[
+                  _buildMenuItem(
+                    icon: Icons.logout_rounded,
+                    iconColor: const Color(0xFFF59E0B),
+                    title: 'Sign Out',
+                    subtitle: 'Sign out of ${user.fullName}',
+                    onTap: () => _confirmSignOut(context, backend),
+                  ),
+                  const SizedBox(height: 10),
+                  _buildMenuItem(
+                    icon: Icons.delete_forever_rounded,
+                    iconColor: const Color(0xFFEF4444),
+                    title: 'Delete Account & Data',
+                    subtitle: 'Permanently delete your account & saved user data',
+                    onTap: () => _confirmDeleteAccount(context, backend),
+                  ),
+                ],
                 const SizedBox(height: 24),
               ],
             ),
@@ -425,6 +477,14 @@ class ProfileScreen extends StatelessWidget {
           ],
         ),
         actions: [
+          if (user != null)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _confirmDeleteAccount(context, Provider.of<CloudBackendService>(context, listen: false));
+              },
+              child: const Text('Delete Account', style: TextStyle(color: Color(0xFFEF4444))),
+            ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Close', style: TextStyle(color: Color(0xFF00E5FF))),
@@ -491,7 +551,113 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showAboutDialog(BuildContext context) {
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    final uri = Uri.parse('https://pub-d4f2e58dc2594d0c8dc1f30bbae4344f.r2.dev/privacy_policy.html');
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+        return;
+      }
+    } catch (_) {}
+    if (!context.mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131A2A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Privacy Policy & Data Safety', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+        content: const SingleChildScrollView(
+          child: Text(
+            '1. Media Permissions: READ_MEDIA_AUDIO / READ_MEDIA_VIDEO are used strictly to scan and play audio & video stored locally on your device.\n\n'
+            '2. Accounts & Deletion: Account registration is optional. Passwords are stored using SHA-256 hashing. You can delete your account and associated data anytime from Profile -> Delete Account & Data, or email support@musixa.app.\n\n'
+            '3. Ads: Google AdMob uses device advertising identifiers to display banner and optional rewarded ads.\n\n'
+            '4. Copyright / DMCA: Report tracks in-app or contact support@musixa.app for 24-hour removal.',
+            style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close', style: TextStyle(color: Color(0xFF00E5FF))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmSignOut(BuildContext context, CloudBackendService backend) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131A2A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Sign Out', style: GoogleFonts.syne(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Are you sure you want to sign out of your Musixa profile? Offline playback will continue to work.',
+          style: TextStyle(color: Colors.white70, fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await backend.signOut();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Signed out cleanly')),
+                );
+              }
+            },
+            child: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteAccount(BuildContext context, CloudBackendService backend) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF131A2A),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text('Delete Account & Data?', style: GoogleFonts.syne(color: const Color(0xFFEF4444), fontWeight: FontWeight.bold)),
+        content: const Text(
+          'This permanently deletes your registered Musixa account profile, credentials, and associated saved preferences from this device. This action cannot be undone.',
+          style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFEF4444), foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await backend.deleteCurrentUserAccount();
+              if (context.mounted) {
+                await Provider.of<PlayerProvider>(context, listen: false).reloadUserData(null);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Your account and user data have been permanently deleted.')),
+                );
+              }
+            },
+            child: const Text('Delete Forever', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAboutDialog(BuildContext context) async {
+    final ver = await UpdateService.getInstalledVersion();
+    if (!context.mounted) return;
+    final vName = ver['versionName'] ?? '1.0.0';
+    final vCode = ver['versionCode'] ?? 1;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -514,12 +680,12 @@ class ProfileScreen extends StatelessWidget {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: const [
-            Text('Musixa Player - Pro Audio & Video Player', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
-            SizedBox(height: 6),
-            Text('Version: 1.0.1 (Google Play Release)', style: TextStyle(color: Color(0xFF00E5FF), fontSize: 12)),
-            SizedBox(height: 6),
-            Text('High-resolution offline audio player with 10-band equalizer, bass boost, and ExoPlayer video decoding engine.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+          children: [
+            const Text('Musixa Player - Pro Audio & Video Player', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 6),
+            Text('Version: $vName (Build $vCode • Google Play)', style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 12)),
+            const SizedBox(height: 6),
+            const Text('High-resolution offline audio player with 10-band equalizer, bass boost, and hardware-accelerated video playback.', style: TextStyle(color: Colors.white60, fontSize: 11)),
           ],
         ),
         actions: [

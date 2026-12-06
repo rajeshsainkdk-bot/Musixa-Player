@@ -14,7 +14,6 @@ import '../widgets/song_list_tile.dart';
 import '../widgets/song_thumbnail_widget.dart';
 import '../services/language_service.dart';
 import '../services/update_service.dart';
-import 'upload_song_screen.dart';
 import 'profile_screen.dart';
 import 'artist_detail_screen.dart';
 import 'album_detail_screen.dart';
@@ -184,12 +183,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           Row(
                             children: [
-                              // Upload Song Button
+                              // Scan Device Audio Button
                               GestureDetector(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(builder: (_) => const UploadSongScreen()),
+                                onTap: () async {
+                                  await provider.scanDeviceAudio();
+                                  if (!context.mounted) return;
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        lang.isHindi
+                                            ? 'डिवाइस के सभी गाने स्कैन किए गए'
+                                            : 'Device music library refreshed',
+                                      ),
+                                      duration: const Duration(seconds: 2),
+                                    ),
                                   );
                                 },
                                 child: Container(
@@ -209,10 +216,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.cloud_upload_rounded, color: Colors.black, size: 16),
+                                      const Icon(Icons.library_music_rounded, color: Colors.black, size: 16),
                                       const SizedBox(width: 4),
                                       Text(
-                                        lang.t('upload_song'),
+                                        lang.isHindi ? 'स्कैन करें' : 'Scan Music',
                                         style: const TextStyle(
                                           color: Colors.black,
                                           fontSize: 11,
@@ -294,7 +301,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       style: const TextStyle(color: Colors.black, fontSize: 12, fontWeight: FontWeight.bold),
                                     ),
                                     Text(
-                                      lang.isHindi ? '1-क्लिक में तुरंत अपडेट करें' : 'Tap to install OTA update directly',
+                                      lang.isHindi ? 'Google Play से अपडेट करें' : 'Tap to update on Google Play Store',
                                       style: const TextStyle(color: Colors.black87, fontSize: 10),
                                     ),
                                   ],

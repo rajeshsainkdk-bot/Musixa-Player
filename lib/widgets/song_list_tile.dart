@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../models/song.dart';
+import '../services/cloud_backend_service.dart';
 import '../theme/app_colors.dart';
 import '../providers/player_provider.dart';
 import 'visualizer_bars.dart';
@@ -233,13 +234,37 @@ class SongListTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     const Text(
-                      'This audio is streamed legally under free Creative Commons / Public Domain licenses. Musixa Player strictly honors artist rights and open source royalty-free music distributions.',
+                      'This audio is streamed legally under free Creative Commons / Public Domain licenses or played from your local device storage.',
                       style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFEF4444),
+                    side: BorderSide(color: const Color(0xFFEF4444).withOpacity(0.5)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: const Text('Report Content / Copyright Claim'),
+                  onPressed: () async {
+                    await CloudBackendService().reportSong(song);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Track reported and removed from your feed. DMCA review: support@musixa.app'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
             ],
           ),
         );

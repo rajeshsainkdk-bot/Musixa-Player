@@ -131,9 +131,9 @@ class LanguageService extends ChangeNotifier {
 
     // User App Home Screen
     'upload_song': {'hi': '+ Upload Song', 'en': '+ Upload Song'},
-    'share_apk_title': {'hi': 'दोस्तों के साथ ऐप APK शेयर करें', 'en': 'Share App APK with Friends'},
-    'share_apk_desc': {'hi': 'सीधे WhatsApp, Bluetooth व Nearby Share से भेजें', 'en': 'Send directly via WhatsApp, Bluetooth & Nearby Share'},
-    'share_apk_btn': {'hi': 'Share APK', 'en': 'Share APK'},
+    'share_apk_title': {'hi': 'दोस्तों के साथ ऐप शेयर करें', 'en': 'Share Musixa Player with Friends'},
+    'share_apk_desc': {'hi': 'Google Play Store लिंक WhatsApp व Telegram पर भेजें', 'en': 'Share Google Play Store link via WhatsApp & Messaging'},
+    'share_apk_btn': {'hi': 'Share App', 'en': 'Share App'},
     'offline_audio_title': {'hi': 'डिवाइस ऑफ़लाइन गाने (Device Audio)', 'en': 'Device Offline Audio'},
     'offline_audio_scan': {'hi': 'फ़ोन स्टोरेज स्कैन करें', 'en': 'Scan phone folders (Downloads, Music)'},
     'offline_ready': {'hi': 'ऑफ़लाइन गाने तैयार हैं', 'en': 'offline songs ready'},

@@ -85,7 +85,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
               IconButton(
                 icon: const Icon(Icons.share_rounded, color: AppColors.accentCyan),
-                tooltip: 'Share APK with Friends',
+                tooltip: 'Share App with Friends',
                 onPressed: () => AppShareService.shareAppApk(),
               ),
             ],

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:intl/intl.dart';
@@ -13,8 +14,8 @@ import 'ai_artwork_service.dart';
 import 'song_artwork_resolver.dart';
 
 /// Central Cloud & Community Backend Service
-/// Handles User Registration with Phone OTP verification,
-/// Song Upload with Duplicate Detection, and Full Admin Controls (Add, Edit, Remove, Approve, Reject).
+/// Handles User Registration, SHA-256 credential protection, account deletion,
+/// song reporting, and catalog synchronization.
 class CloudBackendService extends ChangeNotifier {
   static final CloudBackendService _instance = CloudBackendService._internal();
   factory CloudBackendService() => _instance;
@@ -24,38 +25,28 @@ class CloudBackendService extends ChangeNotifier {
   static const String _keyAllUsers = 'musixa_all_registered_users';
   static const String _keyCommunitySongs = 'musixa_community_songs';
   static const String _keyDeletedSongIds = 'musixa_deleted_song_ids_v1';
+  static const String _keyReportedSongs = 'musixa_reported_songs_v1';
   static const String _keyCloudPlaylists = 'musixa_cloud_playlists_v1';
   static const String _keyCatalogSeeded = 'musixa_catalog_seeded_v3';
-  static const String _adminPin = '7777'; // Default Admin Master Key
 
-  // Shared file paths across User App and Admin App (Internal app storage only)
-  static final List<String> _sharedUserFilePaths = [
-    '/data/data/com.musixa.player/files/musixa_shared_users.json',
-    '/data/data/com.musixa.admin/files/musixa_shared_users.json',
-    '/data/user/0/com.musixa.player/files/musixa_shared_users.json',
-    '/data/user/0/com.musixa.admin/files/musixa_shared_users.json',
-  ];
+  static String hashPassword(String rawPassword) {
+    final trimmed = rawPassword.trim();
+    if (trimmed.isEmpty) return '';
+    return sha256.convert(utf8.encode('musixa_salt_v1:$trimmed')).toString();
+  }
 
-  static final List<String> _sharedSongFilePaths = [
-    '/data/data/com.musixa.player/files/musixa_shared_songs.json',
-    '/data/data/com.musixa.admin/files/musixa_shared_songs.json',
-    '/data/user/0/com.musixa.player/files/musixa_shared_songs.json',
-    '/data/user/0/com.musixa.admin/files/musixa_shared_songs.json',
-  ];
+  static bool _verifyPassword(String rawInput, String stored) {
+    final cleanStored = stored.trim();
+    if (cleanStored.isEmpty) return true;
+    final cleanInput = rawInput.trim();
+    return cleanStored == hashPassword(cleanInput) || cleanStored == cleanInput;
+  }
 
-  static final List<String> _sharedDeletedSongFilePaths = [
-    '/data/data/com.musixa.player/files/musixa_deleted_songs.json',
-    '/data/data/com.musixa.admin/files/musixa_deleted_songs.json',
-    '/data/user/0/com.musixa.player/files/musixa_deleted_songs.json',
-    '/data/user/0/com.musixa.admin/files/musixa_deleted_songs.json',
-  ];
-
-  static final List<String> _sharedPlaylistFilePaths = [
-    '/data/data/com.musixa.player/files/musixa_shared_playlists.json',
-    '/data/data/com.musixa.admin/files/musixa_shared_playlists.json',
-    '/data/user/0/com.musixa.player/files/musixa_shared_playlists.json',
-    '/data/user/0/com.musixa.admin/files/musixa_shared_playlists.json',
-  ];
+  // App-scoped storage only (zero cross-app / Download folder path probing for Play Store compliance)
+  static const List<String> _sharedUserFilePaths = [];
+  static const List<String> _sharedSongFilePaths = [];
+  static const List<String> _sharedDeletedSongFilePaths = [];
+  static const List<String> _sharedPlaylistFilePaths = [];
 
   UserProfile? _currentUser;
   final List<UserProfile> _allUsers = [];
@@ -121,22 +112,6 @@ class CloudBackendService extends ChangeNotifier {
       _communitySongs.clear();
       _allUsers.clear();
       _deletedSongIds.clear();
-      for (final p in [
-        ..._sharedUserFilePaths,
-        ..._sharedSongFilePaths,
-        ..._sharedDeletedSongFilePaths,
-        ..._sharedPlaylistFilePaths,
-        '/storage/emulated/0/Download/musixa_shared_users.json',
-        '/storage/emulated/0/Download/musixa_shared_songs.json',
-        '/storage/emulated/0/Download/musixa_deleted_songs.json',
-        '/storage/emulated/0/Download/musixa_shared_playlists.json',
-        '/sdcard/Download/musixa_shared_users.json',
-        '/sdcard/Download/musixa_shared_songs.json',
-        '/sdcard/Download/musixa_deleted_songs.json',
-        '/sdcard/Download/musixa_shared_playlists.json',
-      ]) {
-        try { final f = File(p); if (f.existsSync()) f.deleteSync(); } catch (_) {}
-      }
       await prefs.setBool(keyMusixaPurge, true);
     }
 
@@ -157,23 +132,6 @@ class CloudBackendService extends ChangeNotifier {
       try {
         _allUsers.add(UserProfile.fromJson(jsonDecode(raw)));
       } catch (_) {}
-    }
-
-    // Default Seed Admin user if empty
-    if (!_allUsers.any((u) => u.role == 'admin')) {
-      final defaultAdmin = UserProfile(
-        uid: 'admin_master_01',
-        fullName: 'Musixa Super Admin',
-        email: 'admin@musixa.com',
-        isEmailVerified: true,
-        phoneNumber: '+919999999999',
-        isPhoneVerified: true,
-        role: 'admin',
-        createdAt: DateTime.now().subtract(const Duration(days: 30)),
-        lastActiveAt: DateTime.now(),
-        isOnline: true,
-      );
-      _allUsers.add(defaultAdmin);
     }
 
     // 2.5 Migration: Purge stale deleted tombstones
@@ -320,7 +278,7 @@ class CloudBackendService extends ChangeNotifier {
       createdAt: DateTime.now(),
       lastActiveAt: DateTime.now(),
       isOnline: true,
-      password: password.trim(),
+      password: hashPassword(password),
     );
 
     _allUsers.add(user);
@@ -354,17 +312,16 @@ class CloudBackendService extends ChangeNotifier {
     }
 
     var user = _allUsers[existingIndex];
-    final cleanPass = password.trim();
+    final hashedInput = hashPassword(password);
 
-    // If account was created prior to password field, set it now, otherwise verify
-    if (user.password.isNotEmpty && user.password != cleanPass) {
+    if (!_verifyPassword(password, user.password)) {
       throw 'WRONG_PASSWORD';
     }
 
     user = user.copyWith(
       lastActiveAt: DateTime.now(),
       isOnline: true,
-      password: user.password.isEmpty ? cleanPass : user.password,
+      password: hashedInput,
     );
     _allUsers[existingIndex] = user;
     _currentUser = user;
@@ -410,7 +367,7 @@ class CloudBackendService extends ChangeNotifier {
         lastActiveAt: DateTime.now(),
         isOnline: true,
         password: (password != null && password.trim().isNotEmpty)
-            ? password.trim()
+            ? hashPassword(password)
             : existingUser.password,
       );
       _allUsers[existingIndex] = user;
@@ -427,7 +384,7 @@ class CloudBackendService extends ChangeNotifier {
         createdAt: DateTime.now(),
         lastActiveAt: DateTime.now(),
         isOnline: true,
-        password: password?.trim() ?? '',
+        password: hashPassword(password ?? ''),
       );
       _allUsers.add(user);
     }
@@ -501,28 +458,8 @@ class CloudBackendService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Admin Master PIN authentication
+  /// Admin authentication is disabled in the public Play Store user release
   Future<bool> authenticateAdmin(String enteredPin) async {
-    if (enteredPin.trim() == _adminPin) {
-      final adminUser = _allUsers.firstWhere(
-        (u) => u.role == 'admin',
-        orElse: () => UserProfile(
-          uid: 'admin_master_01',
-          fullName: 'Musixa Super Admin',
-          email: 'admin@musixa.com',
-          isEmailVerified: true,
-          phoneNumber: '+919999999999',
-          isPhoneVerified: true,
-          role: 'admin',
-          createdAt: DateTime.now(),
-          lastActiveAt: DateTime.now(),
-        ),
-      );
-      _currentUser = adminUser;
-      await _persistUsers();
-      notifyListeners();
-      return true;
-    }
     return false;
   }
 
@@ -546,16 +483,45 @@ class CloudBackendService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Google Play Data Safety Compliant: Allows users to permanently delete their account & local profile data
+  /// Google Play Data Safety Compliant: Permanently deletes user account & all associated local profile/user-scoped data
   Future<void> deleteCurrentUserAccount() async {
-    final uid = _currentUser?.uid;
-    if (uid != null) {
-      _allUsers.removeWhere((u) => u.uid == uid);
+    final user = _currentUser;
+    if (user != null) {
+      _allUsers.removeWhere((u) => u.uid == user.uid);
       await _persistUsers();
     }
     _currentUser = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_keyCurrentUser);
+    if (user != null && user.phoneNumber.isNotEmpty) {
+      final digits = user.phoneNumber.replaceAll(RegExp(r'[^0-9]'), '');
+      final last10 = digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+      for (final key in prefs.getKeys().toList()) {
+        if (last10.isNotEmpty && key.contains(last10)) {
+          await prefs.remove(key);
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Google Play UGC Policy: Allows users to report inappropriate or copyrighted tracks and immediately hides them
+  Future<void> reportSong(Song song, {String reason = 'Copyright or Content Concern'}) async {
+    _deletedSongIds.add(song.id);
+    _communitySongs.removeWhere((s) => s.id == song.id);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final reported = prefs.getStringList(_keyReportedSongs) ?? [];
+      reported.add(jsonEncode({
+        'songId': song.id,
+        'title': song.title,
+        'reason': reason,
+        'reportedAt': DateTime.now().toIso8601String(),
+      }));
+      await prefs.setStringList(_keyReportedSongs, reported);
+      await prefs.setStringList(_keyDeletedSongIds, _deletedSongIds.toList());
+      await prefs.setStringList(_keyCommunitySongs, _communitySongs.map((s) => jsonEncode(s.toJson())).toList());
+    } catch (_) {}
     notifyListeners();
   }
 
@@ -1070,24 +1036,6 @@ class CloudBackendService extends ChangeNotifier {
         u.uid.startsWith('user_17941') ||
         u.uid.startsWith('user_17942'));
     if (_allUsers.length != beforeClean) {
-      hasChanges = true;
-    }
-
-    // Default Seed Admin user if empty
-    if (!_allUsers.any((u) => u.role == 'admin')) {
-      final defaultAdmin = UserProfile(
-        uid: 'musixa_admin_master_01',
-        fullName: 'Musixa Super Admin',
-        email: 'admin@musixa.com',
-        isEmailVerified: true,
-        phoneNumber: '+919999999999',
-        isPhoneVerified: true,
-        role: 'admin',
-        createdAt: DateTime.now().subtract(const Duration(days: 30)),
-        lastActiveAt: DateTime.now(),
-        isOnline: true,
-      );
-      _allUsers.add(defaultAdmin);
       hasChanges = true;
     }
 

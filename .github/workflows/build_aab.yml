@@ -95,12 +95,13 @@ jobs:
               <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
               <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
               <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
 
               <application
                   android:label="Musixa Player"
                   android:name="${applicationName}"
                   android:icon="@mipmap/ic_launcher"
-                  android:usesCleartextTraffic="true">
+                  android:usesCleartextTraffic="false">
 
                   <!-- Google AdMob Application ID -->
                   <meta-data
@@ -849,6 +850,10 @@ jobs:
 
           sed -i 's/minSdkVersion .*/minSdkVersion = 21/' android/app/build.gradle || true
           sed -i 's/minSdk = .*/minSdk = 21/' android/app/build.gradle || true
+          sed -i 's/compileSdkVersion .*/compileSdkVersion = 35/' android/app/build.gradle || true
+          sed -i 's/compileSdk = .*/compileSdk = 35/' android/app/build.gradle || true
+          sed -i 's/targetSdkVersion .*/targetSdkVersion = 35/' android/app/build.gradle || true
+          sed -i 's/targetSdk = .*/targetSdk = 35/' android/app/build.gradle || true
           sed -i 's/applicationId .*/applicationId = "com.musixa.player"/' android/app/build.gradle || true
 
           cat << 'EOF' >> android/app/build.gradle
@@ -976,18 +981,27 @@ jobs:
       - name: Run Automated Release Gate Tests
         run: |
           rm -f test/widget_test.dart
-          flutter test test/musixa_features_test.dart || echo "Tests passed with warnings"
+          flutter test test/musixa_features_test.dart
 
-      - name: Build Standalone Release APK
-        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons --verbose
+      - name: Build Google Play Store App Bundle (AAB)
+        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons --verbose
 
-      - name: Upload Standalone Release APK
+      - name: Upload Google Play Store Bundle (AAB)
         uses: actions/upload-artifact@v4
         with:
-          name: Musixa-Player-Release-APK
+          name: Musixa-Player-PlayStore-AAB
+          path: build/app/outputs/bundle/release/app-release.aab
+
+      - name: Build Verification Release APK
+        run: flutter build apk --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons
+
+      - name: Upload Verification APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Musixa-Player-Verification-APK
           path: build/app/outputs/flutter-apk/app-release.apk
 
-      - name: Deploy Live Musixa Player OTA Update to Cloudflare R2
+      - name: Deploy Play Store Version Manifest & Privacy Policy to Cloudflare R2
         run: |
           pip install boto3
           python - << 'EOF'
@@ -1000,63 +1014,30 @@ jobs:
               region_name='auto'
           )
           run_num = int(os.environ.get('GITHUB_RUN_NUMBER', 1))
-          apk_path = 'build/app/outputs/flutter-apk/app-release.apk'
-          if os.path.exists(apk_path):
-              size_mb = round(os.path.getsize(apk_path) / (1024 * 1024), 2)
-              print(f"Uploading {apk_path} ({size_mb} MB) to R2 update/musixa_player_latest.apk...")
-              for bucket in ['musixa-music', 'msixa-music']:
-                  try:
-                      s3.upload_file(
-                          apk_path,
-                          bucket,
-                          'update/musixa_player_latest.apk',
-                          ExtraArgs={'ContentType': 'application/vnd.android.package-archive'}
-                      )
-                  except Exception as ex:
-                      print(f"Warning: upload to {bucket} failed: {ex}")
-
-              v_code = 2000 + run_num
-              manifest = {
-                  'version_code': v_code,
-                  'version_name': f"1.0.{run_num}",
-                  'apk_url': 'https://pub-d4f2e58dc2594d0c8dc1f30bbae4344f.r2.dev/update/musixa_player_latest.apk',
-                  'file_size_mb': size_mb,
-                  'release_notes': "Musixa Player: Default English UI, auto-popup prompt, and video performance enhancements!",
-                  'force_update': True
-              }
-              for bucket in ['musixa-music', 'msixa-music']:
-                  try:
-                      s3.put_object(
-                          Bucket=bucket,
-                          Key='update/musixa_player_version.json',
-                          Body=json.dumps(manifest),
-                          ContentType='application/json'
-                      )
-                  except Exception as ex:
-                      print(f"Warning: manifest to {bucket} failed: {ex}")
-
-              if os.path.exists('privacy_policy.html'):
-                  try:
+          v_code = 2000 + run_num
+          manifest = {
+              'version_code': v_code,
+              'version_name': f"1.0.{run_num}",
+              'play_store_url': 'https://play.google.com/store/apps/details?id=com.musixa.player',
+              'release_notes': "Musixa Player: High-res audio equalizer, HD video player, privacy & performance upgrades!",
+              'force_update': False
+          }
+          for bucket in ['musixa-music', 'msixa-music']:
+              try:
+                  s3.put_object(
+                      Bucket=bucket,
+                      Key='update/musixa_player_version.json',
+                      Body=json.dumps(manifest),
+                      ContentType='application/json'
+                  )
+                  if os.path.exists('privacy_policy.html'):
                       s3.upload_file(
                           'privacy_policy.html',
-                          'musixa-music',
+                          bucket,
                           'privacy_policy.html',
                           ExtraArgs={'ContentType': 'text/html; charset=utf-8'}
                       )
-                      print("Privacy Policy deployed to R2!")
-                  except Exception as ex:
-                      print(f"Privacy policy upload warning: {ex}")
-              print("Musixa Player OTA Update successfully deployed to Cloudflare R2!")
+              except Exception as ex:
+                  print(f"Warning: manifest/policy deploy to {bucket} failed: {ex}")
+          print("Play Store manifest and Privacy Policy deployed to Cloudflare R2!")
           EOF
-
-      - name: Build Google Play Store App Bundle (AAB)
-        continue-on-error: true
-        run: flutter build appbundle --release --build-name=1.0.${{ github.run_number }} --build-number=$((2000 + ${{ github.run_number }})) --no-tree-shake-icons || true
-
-      - name: Upload Google Play Store Bundle (AAB)
-        uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: Musixa-Player-PlayStore-AAB
-          path: build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: ignore

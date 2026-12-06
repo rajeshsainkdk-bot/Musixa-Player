@@ -19,20 +19,15 @@ class R2StorageService extends ChangeNotifier {
 
   static const String _prefKeyConfig = 'musixa_r2_config';
 
-  // Cross-app shared file paths so Admin App can save R2 keys and User App immediately picks them up
-  static final List<String> _sharedConfigFiles = [
-    '/data/data/com.musixa.musixa_player/files/musixa_r2_config.json',
-    '/data/data/com.musixa.admin/files/musixa_r2_config.json',
-    '/storage/emulated/0/Download/musixa_r2_config.json',
-    '/sdcard/Download/musixa_r2_config.json',
-  ];
+  // App-scoped storage only (no cross-app or Download folder probing for Play Store compliance)
+  static const List<String> _sharedConfigFiles = [];
 
-  // Production Cloudflare R2 Credentials (Pre-configured for Musixa)
-  static const String defaultAccountId = '25622df2e6919b63cf30e7d06532d778';
+  // Read-only public CDN mode for Google Play Store client builds (zero embedded write credentials)
+  static const String defaultAccountId = '';
   static const String defaultBucketName = 'musixa-music';
-  static const String defaultAccessKeyId = '3857da30609fecfde1e88f56c842f7f1';
-  static const String defaultSecretAccessKey = '77ef640b75cc5d1858ef76bb88872d8baeed1c60f581d4ef0280e67a43dd4ddd';
-  static const String defaultPublicDomain = ''; // Musixa uses direct authenticated S3 for 100% data isolation
+  static const String defaultAccessKeyId = '';
+  static const String defaultSecretAccessKey = '';
+  static const String defaultPublicDomain = '';
 
   String? _accountId = defaultAccountId;
   String? _bucketName = defaultBucketName;
@@ -448,10 +443,8 @@ class R2StorageService extends ChangeNotifier {
     return _putObject(objectKey: objectKey, data: bytes, contentType: contentType);
   }
 
-  /// Read text / JSON string from Cloudflare R2 public CDN with cache-busting and direct S3 SigV4 fallback
+  /// Read text / JSON string from Cloudflare R2 public CDN with cache-busting and direct S3 fallback
   Future<String?> getString(String objectKey) async {
-    if (!isConfigured) return null;
-
     // Only attempt public domain if configured and NOT pointing to msixa public domain
     if (_publicDomain != null &&
         _publicDomain!.isNotEmpty &&
@@ -470,11 +463,13 @@ class R2StorageService extends ChangeNotifier {
           return utf8.decode(res.bodyBytes);
         }
       } catch (e) {
-        debugPrint('R2 public getString [$objectKey] notice: $e (trying authenticated S3 fallback)');
+        debugPrint('R2 public getString [$objectKey] notice: $e');
       }
     }
 
-    // Direct S3 Authenticated GET fallback (bypasses CDN cache and public URL restrictions)
+    if (!isConfigured) return null;
+
+    // Direct S3 Authenticated GET fallback (only when S3 keys are explicitly configured)
     return await _getObjectAuthenticated(objectKey);
   }
 
