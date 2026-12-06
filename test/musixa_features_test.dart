@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:musixa_player/models/song.dart';
@@ -7,6 +8,10 @@ import 'package:musixa_player/services/cloud_backend_service.dart';
 import 'package:musixa_player/services/r2_storage_service.dart';
 import 'package:musixa_player/services/app_share_service.dart';
 import 'package:musixa_player/services/ad_service.dart';
+import 'package:musixa_player/services/r2_storage_service.dart';
+import 'package:musixa_player/services/language_service.dart';
+import 'package:musixa_player/providers/player_provider.dart';
+import 'package:musixa_player/main.dart';
 import 'package:musixa_player/services/device_audio_service.dart';
 import 'package:musixa_player/models/video_item.dart';
 import 'package:musixa_player/services/device_video_service.dart';
@@ -623,6 +628,57 @@ void main() {
       bool unlocked = false;
       adService.showRewardedAdForProUnlock(onUnlocked: () => unlocked = true);
       expect(unlocked, isTrue);
+    });
+
+    test('PlayerProvider refreshCatalog settles without infinite notify loop when offline catalog is empty', () async {
+      SharedPreferences.setMockInitialValues({});
+      await CloudBackendService().init();
+      await R2StorageService().init();
+      final provider = PlayerProvider();
+      await Future.delayed(const Duration(milliseconds: 50));
+      int listenerCalls = 0;
+      provider.addListener(() => listenerCalls++);
+      await provider.refreshCatalog();
+      await Future.delayed(const Duration(milliseconds: 50));
+      expect(provider.isLoadingTrending, isFalse);
+      expect(listenerCalls, lessThanOrEqualTo(3));
+      provider.dispose();
+    });
+
+    testWidgets('MusixaPlayerApp renders HomeScreen without overflow or freeze and responds to tab & Profile taps', (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1080, 1920);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await LanguageService().init();
+      await CloudBackendService().init();
+      await R2StorageService().init();
+
+      await tester.pumpWidget(const MusixaPlayerApp());
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Musixa Player'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      // Verify Profile button opens ProfileScreen without UI freeze
+      await tester.tap(find.byIcon(Icons.person_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('My Profile'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Musixa Player'), findsOneWidget);
+
+      // Verify bottom navigation tabs respond cleanly
+      await tester.tap(find.byIcon(Icons.graphic_eq_rounded).last);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(tester.takeException(), isNull);
+
+      // Cleanly unmount widget tree so MultiProvider disposes PlayerProvider timers
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
     });
   });
 }

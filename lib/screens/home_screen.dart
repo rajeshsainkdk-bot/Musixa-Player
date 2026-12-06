@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../models/song.dart';
 import '../models/artist.dart';
 import '../models/album.dart';
@@ -29,6 +30,48 @@ class _HomeScreenState extends State<HomeScreen> {
   final Set<String> _expandedCategories = {};
   final Map<String, String> _selectedSubCategories = {};
   String _activeDiscoverTab = 'all'; // 'all' | 'artists' | 'albums' | 'playlists'
+
+  Future<void> _handleScanDeviceSongs(
+    BuildContext context,
+    PlayerProvider provider,
+    LanguageService lang,
+  ) async {
+    if (provider.isScanningDevice) return;
+    await provider.scanDeviceSongs();
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    if (!provider.hasDevicePermission) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            lang.isHindi
+                ? 'गाने स्कैन करने के लिए ऑडियो/स्टोरेज परमिशन दें'
+                : 'Audio/Storage permission is required to scan local songs',
+          ),
+          action: SnackBarAction(
+            label: 'Settings',
+            onPressed: () => openAppSettings(),
+          ),
+        ),
+      );
+      return;
+    }
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          provider.deviceSongs.isEmpty
+              ? (lang.isHindi
+                  ? 'डिवाइस स्टोरेज में कोई ऑडियो फ़ाइल नहीं मिली'
+                  : 'No local audio tracks found on device storage')
+              : (lang.isHindi
+                  ? '${provider.deviceSongs.length} स्थानीय गाने स्कैन किए गए'
+                  : 'Found ${provider.deviceSongs.length} tracks on your device'),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
 
   static const List<Map<String, dynamic>> _genres = [
     {
@@ -153,53 +196,49 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: const [
-                                  Icon(Icons.graphic_eq_rounded, color: AppColors.accentCyan, size: 28),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'Musixa Player',
-                                    style: TextStyle(
-                                      color: AppColors.textPrimary,
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.bold,
-                                      letterSpacing: -0.5,
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: const [
+                                    Icon(Icons.graphic_eq_rounded, color: AppColors.accentCyan, size: 26),
+                                    SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        'Musixa Player',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: AppColors.textPrimary,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                lang.t('hero_subtitle'),
-                                style: const TextStyle(
-                                  color: AppColors.textSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
+                                  ],
                                 ),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  lang.t('hero_subtitle'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Row(
                             children: [
                               // Scan Device Audio Button
                               GestureDetector(
-                                onTap: () async {
-                                  await provider.scanDeviceSongs();
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        lang.isHindi
-                                            ? 'डिवाइस के सभी गाने स्कैन किए गए'
-                                            : 'Device music library refreshed',
-                                      ),
-                                      duration: const Duration(seconds: 2),
-                                    ),
-                                  );
-                                },
+                                onTap: () => _handleScanDeviceSongs(context, provider, lang),
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                                   decoration: BoxDecoration(
@@ -217,10 +256,19 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.library_music_rounded, color: Colors.black, size: 16),
+                                      if (provider.isScanningDevice)
+                                        const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                        )
+                                      else
+                                        const Icon(Icons.library_music_rounded, color: Colors.black, size: 16),
                                       const SizedBox(width: 4),
                                       Text(
-                                        lang.isHindi ? 'स्कैन करें' : 'Scan Music',
+                                        provider.isScanningDevice
+                                            ? (lang.isHindi ? 'स्कैनिंग...' : 'Scanning...')
+                                            : (lang.isHindi ? 'स्कैन करें' : 'Scan Music'),
                                         style: const TextStyle(
                                           color: Colors.black,
                                           fontSize: 11,
@@ -605,9 +653,11 @@ class _HomeScreenState extends State<HomeScreen> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                          onPressed: () => provider.scanDeviceSongs(),
+                          onPressed: () => _handleScanDeviceSongs(context, provider, lang),
                           child: Text(
-                            provider.deviceSongs.isEmpty ? lang.t('scan_btn') : lang.t('rescan_btn'),
+                            provider.isScanningDevice
+                                ? (lang.isHindi ? 'स्कैनिंग...' : 'Scanning...')
+                                : (provider.deviceSongs.isEmpty ? lang.t('scan_btn') : lang.t('rescan_btn')),
                             style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -861,12 +911,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               foregroundColor: Colors.black,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
-                            icon: const Icon(Icons.refresh_rounded, size: 18),
+                            icon: provider.isScanningDevice
+                                ? const SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.black),
+                                  )
+                                : const Icon(Icons.refresh_rounded, size: 18),
                             label: Text(
-                              lang.isHindi ? 'अभी स्कैन करें' : 'Scan Device Audio',
+                              provider.isScanningDevice
+                                  ? (lang.isHindi ? 'स्कैनिंग...' : 'Scanning...')
+                                  : (lang.isHindi ? 'अभी स्कैन करें' : 'Scan Device Audio'),
                               style: const TextStyle(fontWeight: FontWeight.bold),
                             ),
-                            onPressed: () => provider.scanDeviceSongs(),
+                            onPressed: () => _handleScanDeviceSongs(context, provider, lang),
                           ),
                         ],
                       ),

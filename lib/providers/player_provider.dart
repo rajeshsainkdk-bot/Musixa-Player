@@ -12,6 +12,7 @@ import '../services/storage_service.dart';
 import '../services/device_audio_service.dart';
 import '../services/cloud_backend_service.dart';
 import '../services/ai_music_service.dart';
+import '../services/r2_storage_service.dart';
 import '../services/song_artwork_resolver.dart';
 
 class PlayerProvider extends ChangeNotifier {
@@ -30,6 +31,7 @@ class PlayerProvider extends ChangeNotifier {
   List<Song> _deviceSongs = [];
 
   bool _isLoadingTrending = false;
+  bool _isRefreshingCatalog = false;
   bool _isSearching = false;
   bool _isScanningDevice = false;
   bool _hasDevicePermission = false;
@@ -98,14 +100,17 @@ class PlayerProvider extends ChangeNotifier {
     // Realtime synchronization: listen to CloudBackendService so admin additions & deletions update user player immediately
     CloudBackendService().addListener(_onBackendCatalogUpdated);
 
-    // Periodic cloud poll every 30 seconds so User app detects song updates without hammering battery/radio
+    // Periodic cloud poll every 30 seconds only when remote R2 catalog is configured
     _cloudSyncTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      CloudBackendService().syncSharedData();
+      if (R2StorageService().isConfigured) {
+        CloudBackendService().syncSharedData();
+      }
     });
   }
 
   void _onBackendCatalogUpdated() {
-    refreshCatalog();
+    if (_isRefreshingCatalog) return;
+    refreshCatalog(triggerCloudSync: false);
   }
 
   void _init() async {
@@ -197,54 +202,63 @@ class PlayerProvider extends ChangeNotifier {
 
   /// Scan local songs from device storage folders
   Future<void> scanDeviceSongs() async {
+    if (_isScanningDevice) return;
     _isScanningDevice = true;
     notifyListeners();
 
-    _deviceSongs = await _deviceAudioService.scanDeviceSongs();
-    _hasDevicePermission = await _deviceAudioService.hasPermission();
-    _syncFavoritesFlag(_deviceSongs);
-
-    _isScanningDevice = false;
-    notifyListeners();
+    try {
+      _deviceSongs = await _deviceAudioService.scanDeviceSongs();
+      _hasDevicePermission = await _deviceAudioService.hasPermission();
+      _syncFavoritesFlag(_deviceSongs);
+    } finally {
+      _isScanningDevice = false;
+      notifyListeners();
+    }
   }
 
-  Future<void> refreshCatalog() async {
+  Future<void> refreshCatalog({bool triggerCloudSync = true}) async {
+    if (_isRefreshingCatalog) return;
+    _isRefreshingCatalog = true;
     _isLoadingTrending = true;
     notifyListeners();
 
-    final backend = CloudBackendService();
+    try {
+      final backend = CloudBackendService();
 
-    // If backend has no songs yet on startup/new device, explicitly trigger cloud sync!
-    if (backend.approvedSongs.isEmpty) {
-      await backend.syncWithCloud(force: true, forceNotify: true);
+      // Only trigger remote sync when R2 CDN is configured (never loop when offline-first catalog is empty!)
+      if (triggerCloudSync && R2StorageService().isConfigured && backend.approvedSongs.isEmpty) {
+        await backend.syncWithCloud(force: true, forceNotify: false);
+      }
+
+      final deleted = backend.deletedSongIds;
+
+      _trendingSongs = await _catalogService.fetchTrendingTracks();
+      _curatedPlaylists = _catalogService.getCuratedPlaylists(songs: _trendingSongs);
+
+      // Cache artists and albums so getters don't loop/regex on songs during playback
+      _cachedArtists = AiMusicService().extractArtists(_trendingSongs);
+      _cachedAlbums = AiMusicService().extractAlbums(_trendingSongs);
+
+      // If currently playing song was deleted by admin, immediately stop playback!
+      if (_audioService.currentSong != null && deleted.contains(_audioService.currentSong!.id)) {
+        await _audioService.stop();
+      }
+
+      // Purge deleted songs from favorites and recent history
+      _favorites.removeWhere((s) => deleted.contains(s.id));
+      _recentlyPlayed.removeWhere((s) => deleted.contains(s.id));
+
+      // Also purge deleted songs from custom playlists
+      for (final pl in _customPlaylists) {
+        pl.songs.removeWhere((s) => deleted.contains(s.id));
+      }
+
+      _syncFavoritesFlag(_trendingSongs);
+    } finally {
+      _isRefreshingCatalog = false;
+      _isLoadingTrending = false;
+      notifyListeners();
     }
-
-    final deleted = backend.deletedSongIds;
-
-    _trendingSongs = await _catalogService.fetchTrendingTracks();
-    _curatedPlaylists = _catalogService.getCuratedPlaylists(songs: _trendingSongs);
-
-    // Cache artists and albums so getters don't loop/regex on 438 songs during playback!
-    _cachedArtists = AiMusicService().extractArtists(_trendingSongs);
-    _cachedAlbums = AiMusicService().extractAlbums(_trendingSongs);
-
-    // If currently playing song was deleted by admin, immediately stop playback!
-    if (_audioService.currentSong != null && deleted.contains(_audioService.currentSong!.id)) {
-      await _audioService.stop();
-    }
-
-    // Purge deleted songs from favorites and recent history
-    _favorites.removeWhere((s) => deleted.contains(s.id));
-    _recentlyPlayed.removeWhere((s) => deleted.contains(s.id));
-
-    // Also purge deleted songs from custom playlists
-    for (final pl in _customPlaylists) {
-      pl.songs.removeWhere((s) => deleted.contains(s.id));
-    }
-
-    _syncFavoritesFlag(_trendingSongs);
-    _isLoadingTrending = false;
-    notifyListeners();
   }
 
   void _syncFavoritesFlag(List<Song> songs) {

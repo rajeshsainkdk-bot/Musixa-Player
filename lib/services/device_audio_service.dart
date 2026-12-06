@@ -10,10 +10,10 @@ class DeviceAudioService {
   /// Requests storage and media audio permissions from the user
   Future<bool> requestPermission() async {
     if (Platform.isAndroid) {
-      // For Android 13+ (SDK 33+), request audio permission
-      final audioStatus = await Permission.audio.status;
-      if (audioStatus.isGranted) return true;
+      // Return immediately if already granted on either API 33+ or API <= 32
+      if (await hasPermission()) return true;
 
+      // For Android 13+ (SDK 33+), request READ_MEDIA_AUDIO
       final audioReq = await Permission.audio.request();
       if (audioReq.isGranted) return true;
 
@@ -70,10 +70,10 @@ class DeviceAudioService {
         ignoreCase: true,
       );
 
-      // Filter out files shorter than 60 seconds (1 minute) to eliminate recordings, ringtones, and voice notes
+      // Filter out short alerts/ringtones (< 30s) while keeping tracks with unindexed 0 duration
       return songModels.where((s) {
         final durationMs = s.duration ?? 0;
-        if (durationMs < 60000) return false; // Minimum 1 minute requirement
+        if (durationMs > 0 && durationMs < 30000) return false;
 
         final title = (s.title).toLowerCase();
         final data = (s.data).toLowerCase();

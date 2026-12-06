@@ -42,12 +42,12 @@ class _VideosScreenState extends State<VideosScreen> {
     super.dispose();
   }
 
-  Future<void> _loadVideos() async {
+  Future<void> _loadVideos({bool forcePrompt = false}) async {
     setState(() => _isLoading = true);
     final prefs = await SharedPreferences.getInstance();
     _sortOption = prefs.getString('video_sort_option') ?? 'date_desc';
     _recentVideoIds = prefs.getStringList('recent_video_ids') ?? [];
-    await DeviceVideoService.requestVideoPermission();
+    await DeviceVideoService.requestVideoPermission(forcePrompt: forcePrompt);
     final list = await DeviceVideoService.fetchDeviceVideos();
     if (mounted) {
       setState(() {
@@ -456,7 +456,7 @@ class _VideosScreenState extends State<VideosScreen> {
                         IconButton(
                           tooltip: 'Rescan Videos',
                           icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-                          onPressed: _loadVideos,
+                          onPressed: () => _loadVideos(forcePrompt: true),
                         ),
                       ],
                     ),
@@ -535,20 +535,37 @@ class _VideosScreenState extends State<VideosScreen> {
                                   style: const TextStyle(color: Colors.white54, fontSize: 12),
                                 ),
                                 const SizedBox(height: 16),
-                                ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.accentCyan,
-                                    foregroundColor: Colors.black,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  onPressed: () async {
-                                    final picked = await DeviceVideoService.pickCustomVideo();
-                                    if (picked != null) {
-                                      _openPlayer(picked);
-                                    }
-                                  },
-                                  icon: const Icon(Icons.folder_open_rounded),
-                                  label: Text(lang.isHindi ? 'स्टोरेज से वीडियो चुनें' : 'Pick Video File'),
+                                Wrap(
+                                  spacing: 10,
+                                  runSpacing: 10,
+                                  alignment: WrapAlignment.center,
+                                  children: [
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: AppColors.accentCyan,
+                                        foregroundColor: Colors.black,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
+                                      onPressed: () => _loadVideos(forcePrompt: true),
+                                      icon: const Icon(Icons.refresh_rounded),
+                                      label: Text(lang.isHindi ? 'वीडियो स्कैन करें' : 'Scan Videos'),
+                                    ),
+                                    OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: AppColors.accentCyan,
+                                        side: const BorderSide(color: AppColors.accentCyan),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
+                                      onPressed: () async {
+                                        final picked = await DeviceVideoService.pickCustomVideo();
+                                        if (picked != null) {
+                                          _openPlayer(picked);
+                                        }
+                                      },
+                                      icon: const Icon(Icons.folder_open_rounded),
+                                      label: Text(lang.isHindi ? 'स्टोरेज से वीडियो चुनें' : 'Pick Video File'),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
