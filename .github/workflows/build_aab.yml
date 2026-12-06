@@ -834,9 +834,30 @@ jobs:
                   s = re.sub(r'id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'][^"\']+["\']', 'id "org.jetbrains.kotlin.android" version "1.9.24"', s)
               else:
                   s = s.replace('plugins {', 'plugins {\n    id "org.jetbrains.kotlin.android" version "1.9.24" apply false')
+              if 'com.android.application' in s:
+                  s = re.sub(r'id\s+["\']com\.android\.application["\']\s+version\s+["\'][^"\']+["\']', 'id "com.android.application" version "8.3.2"', s)
               with open('android/settings.gradle', 'w') as f:
                   f.write(s)
-              print("Patched android/settings.gradle with Kotlin 1.9.24")
+              print("Patched android/settings.gradle with AGP 8.3.2 and Kotlin 1.9.24")
+
+          wrapper_props = 'android/gradle/wrapper/gradle-wrapper.properties'
+          if os.path.exists(wrapper_props):
+              with open(wrapper_props, 'r') as f:
+                  w = f.read()
+              new_url = 'distributionUrl=https\\://services.gradle.org/distributions/gradle-8.5-all.zip'
+              w = re.sub(r'distributionUrl=.*', lambda _: new_url, w)
+              with open(wrapper_props, 'w') as f:
+                  f.write(w)
+              print("Updated gradle-wrapper.properties to Gradle 8.5")
+
+          gradle_props = 'android/gradle.properties'
+          if os.path.exists(gradle_props):
+              with open(gradle_props, 'r') as f:
+                  gp = f.read()
+              if 'android.defaults.buildfeatures.buildconfig=true' not in gp:
+                  gp += '\nandroid.defaults.buildfeatures.buildconfig=true\n'
+                  with open(gradle_props, 'w') as f:
+                      f.write(gp)
 
           if os.path.exists('android/build.gradle'):
               with open('android/build.gradle', 'r') as f:
@@ -946,6 +967,31 @@ jobs:
 
       - name: Install Dependencies
         run: flutter pub get
+
+      - name: Patch Plugin Namespaces and CompileSdk for AGP 8 & API 35
+        run: |
+          python3 - << 'EOF'
+          import os, glob, re, xml.etree.ElementTree as ET
+          pub_cache = os.path.expanduser("~/.pub-cache/hosted/pub.dev")
+          for bg in glob.glob(f"{pub_cache}/*/android/build.gradle"):
+              with open(bg, 'r') as f:
+                  txt = f.read()
+              changed = False
+              if 'android {' in txt and 'namespace ' not in txt and 'namespace=' not in txt:
+                  mf = os.path.join(os.path.dirname(bg), 'src', 'main', 'AndroidManifest.xml')
+                  if os.path.exists(mf):
+                      try:
+                          pkg = ET.parse(mf).getroot().attrib.get('package', '').strip()
+                          if pkg:
+                              txt = txt.replace('android {', f'android {{\n    namespace "{pkg}"', 1)
+                              changed = True
+                              print(f"Added AGP 8 namespace {pkg} to {bg}")
+                      except Exception:
+                          pass
+              if changed:
+                  with open(bg, 'w') as f:
+                      f.write(txt)
+          EOF
 
       - name: Optimize ExoPlayer for Keyframe Seeking and Decoder Fallback
         run: |
