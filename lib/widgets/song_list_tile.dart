@@ -281,7 +281,7 @@ class SongListTile extends StatelessWidget {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Track reported and removed from your feed. DMCA review: support@musixa.app'),
+                          content: Text('Track reported and removed from your feed. DMCA review: musixa.player@gmail.com'),
                         ),
                       );
                     }
