@@ -618,7 +618,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _openPrivacyPolicy(BuildContext context) async {
-    final uri = Uri.parse('https://rajeshsainkdk-bot.github.io/Musixa-Player/privacy_policy.html');
+    final uri = Uri.parse('https://musixa.co.in/privacy-policy.html');
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) {
         return;
