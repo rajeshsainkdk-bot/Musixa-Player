@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import '../models/song.dart';
-import '../services/cloud_backend_service.dart';
 import '../theme/app_colors.dart';
 import '../providers/player_provider.dart';
 import 'visualizer_bars.dart';
@@ -179,7 +178,7 @@ class SongListTile extends StatelessWidget {
                     minimumSize: const Size(28, 32),
                   ),
                   icon: const Icon(Icons.info_outline_rounded, color: AppColors.textMuted, size: 17),
-                  tooltip: 'License Info',
+                  tooltip: 'Song details',
                   onPressed: () => _showLicenseDetails(context, song),
                 ),
               ],
@@ -217,10 +216,10 @@ class SongListTile extends StatelessWidget {
               const SizedBox(height: 18),
               Row(
                 children: [
-                  const Icon(Icons.verified_user_rounded, color: AppColors.accentCyan, size: 22),
+                  const Icon(Icons.music_note_rounded, color: AppColors.accentCyan, size: 22),
                   const SizedBox(width: 8),
                   Text(
-                    'Legal Free Music Attribution',
+                    'Song details',
                     style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontSize: 17),
                   ),
                 ],
@@ -230,62 +229,23 @@ class SongListTile extends StatelessWidget {
                 'Track: ${song.title}',
                 style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
               ),
+              const SizedBox(height: 4),
               Text(
                 'Artist: ${song.artist}',
                 style: const TextStyle(color: AppColors.textSecondary),
               ),
-              Text(
-                'Catalog Source: ${song.source}',
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
               const SizedBox(height: 10),
               Container(
+                width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: AppColors.card,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: AppColors.accentCyan.withOpacity(0.3)),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'License: ${song.license}',
-                      style: const TextStyle(
-                        color: AppColors.accentCyan,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'This audio is streamed legally under free Creative Commons / Public Domain licenses or played from your local device storage.',
-                      style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFFEF4444),
-                    side: BorderSide(color: const Color(0xFFEF4444).withOpacity(0.5)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  icon: const Icon(Icons.flag_outlined, size: 18),
-                  label: const Text('Report Content / Copyright Claim'),
-                  onPressed: () async {
-                    await CloudBackendService().reportSong(song);
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Track reported and removed from your feed. DMCA review: musixa.player@gmail.com'),
-                        ),
-                      );
-                    }
-                  },
+                child: const Text(
+                  'Played from your device storage. Musixa Player does not host, stream or upload music.',
+                  style: TextStyle(color: AppColors.textMuted, fontSize: 12),
                 ),
               ),
               const SizedBox(height: 12),
